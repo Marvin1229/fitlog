@@ -240,7 +240,7 @@ const DEF=[['squat','槓鈴深蹲','腿','槓鈴',5,8],['bench','槓鈴臥推','
 ['dbohp','啞鈴肩推','肩','啞鈴',8,12],['machinepress','機械肩推','肩','機械',8,12],['lateral','側平舉','肩','啞鈴',12,15],['reversefly','反向飛鳥','肩','啞鈴',12,15],['facepull','臉拉','肩','機械',12,15],['uprightrow','直立划船','肩','槓鈴',10,12],
 ['bbcurl','槓鈴彎舉','手臂','槓鈴',8,12],['dbcurl','啞鈴彎舉','手臂','啞鈴',8,12],['hammer','錘式彎舉','手臂','啞鈴',8,12],['preacher','牧師椅彎舉','手臂','槓鈴',8,12],['pushdown','三頭下壓','手臂','機械',10,15],['ohext','繩索過頭三頭伸展','手臂','機械',10,15],['skull','仰臥三頭伸展','手臂','槓鈴',8,12],['closegrip','窄握臥推','手臂','槓鈴',6,10],
 ['legraise','懸垂舉腿','核心','自體重',10,15],['cablecrunch','跪姿繩索捲腹','核心','機械',10,15],['crunch','捲腹','核心','自體重',12,20],['abwheel','健腹輪','核心','其他',8,12]].map(([id,name,part,equip,repMin,repMax,kind])=>({id,name,part,equip,repMin,repMax,kind:kind||'w',note:''}));
-const DEFVER=2,APPVER='2026.11.29-3';
+const DEFVER=2,APPVER='2026.11.29-4';
 const isA=id=>exById(id)?.kind==='assist';
 
 /* ---------- 狀態 ---------- */
@@ -628,9 +628,17 @@ function vMore(){
   <div class="row gap mt"><button class="btn" data-act="expJson">匯出備份（JSON）</button><button class="btn" data-act="expCsv">匯出 CSV</button><button class="btn" data-act="imp">匯入備份</button></div>
   <p class="mute small">CSV 可以用 Excel 開啟做進一步分析；JSON 備份可以再匯入回這個 App。</p>
   <h3 class="mt">示範資料</h3><p class="mute small">放入過去一個月（約 15 次）的範例訓練，先看看紀錄、進度、統計的樣子，之後可以一鍵清除。</p>${hasDemo()?'<button class="btn" data-act="demoClear">清除示範資料</button>':'<button class="btn" data-act="demo">載入一個月示範資料</button>'}</section>`;
-  h+=`<section class="card"><div class="row between"><h3>動作庫</h3><button class="btn small" data-act="exNew">＋ 新增動作</button></div><input class="search mt" data-f="libq" placeholder="搜尋動作" value="${esc(S.libQ)}" aria-label="搜尋動作"><div id="lib">${libList()}</div></section>`;
+  h+=`<section class="card" style="padding:0"><button class="lrow" style="padding:16px 14px;border:0" data-act="libOpen"><b style="font-size:18px">動作庫</b><span>${S.exercises.length} 個動作　›</span></button></section>`;
   h+=`<p class="mute small" style="text-align:center;margin-top:16px">FitLog 版本 ${APPVER}</p>`;
   return h;
+}
+function openLib(){
+  const back=()=>openLib();
+  openSheet(`<div class="row between"><h2>動作庫</h2><button class="icon" data-act="close" aria-label="關閉">×</button></div>
+  <div class="row gap"><input class="search" id="libq" placeholder="搜尋動作" value="${esc(S.libQ)}" aria-label="搜尋動作" autocomplete="off" style="flex:1"><button class="btn" data-act="lNew">＋ 新增</button></div>
+  <p class="mute small">點動作可以查看說明，或修改目標次數、重量類型和筆記。</p><div id="lib">${libList()}</div>`,
+  {exEdit(d){exEditSheet(d.id,back)},lNew(){exEditSheet(null,back,S.libQ)}},
+  el=>{if(el.id==='libq'){S.libQ=el.value;$('#lib').innerHTML=libList()}});
 }
 function libList(){
   const q=S.libQ.trim().toLowerCase(),l=S.exercises.filter(e=>!q||e.name.toLowerCase().includes(q));
@@ -688,13 +696,14 @@ function exEditSheet(id,then,preset=''){
   <p class="mute small">目標次數用來判斷何時加重：每組都做到上限，下次就會提示加重。</p>
   <label class="fld"><span>重量類型</span><select id="eK"><option value="w"${ex.kind!=='assist'?' selected':''}>一般：記錄負重</option><option value="assist"${ex.kind==='assist'?' selected':''}>輔助：記錄器械幫你減輕的重量</option></select></label>
   <label class="fld"><span>動作筆記（選填）</span><textarea id="eNote" rows="3" maxlength="500" placeholder="例如：座椅高度 4、握把第 2 格">${esc(ex.note||'')}</textarea></label>
-  <div class="row gap mt"><button class="btn primary" data-act="eSave">儲存</button>${id?'<button class="btn danger" data-act="eDel">刪除</button>':''}<button class="btn" data-act="close">取消</button></div>`,
+  <div class="row gap mt"><button class="btn primary" data-act="eSave">儲存</button>${id?'<button class="btn danger" data-act="eDel">刪除</button>':''}<button class="btn" data-act="eCancel">取消</button></div>`,
   {eSave(){const name=$('#eN').value.trim();if(!name){toast('請輸入動作名稱');return}
      if(S.exercises.some(e=>e.name===name&&e.id!==id)){toast('已經有同名的動作了');return}
      const mn=Math.max(1,parseInt($('#eMin').value)||1),mx=Math.max(mn,parseInt($('#eMax').value)||mn);
      const o={id:id||'c'+uid(),name,part:$('#eP').value,equip:$('#eE').value,repMin:mn,repMax:mx,kind:$('#eK').value==='assist'?'assist':'w',note:$('#eNote').value.trim().slice(0,500)};
      if(id)S.exercises=S.exercises.map(e=>e.id===id?o:e);else S.exercises.push(o);saveExercises();closeSheet();then?then(o.id):render()},
-   eDel(){confirmBox('刪除動作',used?`這個動作已有 ${used} 次訓練紀錄。刪除後，那些紀錄會顯示為「已刪除的動作」，也不會出現在進度圖裡。`:`確定要刪除「${ex.name}」嗎？`,'刪除',()=>{S.exercises=S.exercises.filter(e=>e.id!==id);saveExercises();render()})}});
+   eDel(){confirmBox('刪除動作',used?`這個動作已有 ${used} 次訓練紀錄。刪除後，那些紀錄會顯示為「已刪除的動作」，也不會出現在進度圖裡。`:`確定要刪除「${ex.name}」嗎？`,'刪除',()=>{S.exercises=S.exercises.filter(e=>e.id!==id);saveExercises();render();if(then&&!then.length)then()})},
+   eCancel(){closeSheet();if(then&&!then.length)then()}});
 }
 function histSheet(id){
   const w=S.workouts.find(x=>x.id===id);if(!w)return;const u=U(),prs=[];
@@ -811,6 +820,7 @@ const A={
   setRest(d){S.settings.rest=+d.v;saveSettings();render()},
   setTheme(d){S.settings.theme=d.v;saveSettings();applyTheme();render()},
   exNew(){exEditSheet(null,null,S.libQ)},exEdit(d){exEditSheet(d.id)},
+  libOpen(){openLib()},
   async expJson(){const data={app:'liftlog',version:1,exportedAt:new Date().toISOString(),settings:S.settings,exercises:S.exercises,workouts:S.workouts,restDays:[...S.rest].sort()};
     if(await saveFile(`FitLog備份-${ymd(Date.now())}.json`,JSON.stringify(data,null,1))){markExported();toast('已匯出備份')}},
   async expCsv(){if(!S.workouts.length){toast('還沒有紀錄可以匯出');return}if(await saveFile(`FitLog紀錄-${ymd(Date.now())}.csv`,csvText()))toast('已匯出 CSV')},
