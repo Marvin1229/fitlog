@@ -234,13 +234,15 @@ const since=r=>{const x=RANGES.find(a=>a[0]===r);return !x||!x[2]?0:Date.now()-x
 const PARTS=['胸','背','腿','肩','手臂','核心','其他'];
 const EQUIP=['槓鈴','啞鈴','機械','自體重','其他'];
 const DEF=[['squat','槓鈴深蹲','腿','槓鈴',5,8],['bench','槓鈴臥推','胸','槓鈴',5,8],['deadlift','硬舉','背','槓鈴',3,6],['ohp','槓鈴肩推','肩','槓鈴',5,8],['bbrow','槓鈴划船','背','槓鈴',6,10],
-['inclinedb','上斜啞鈴臥推','胸','啞鈴',8,12],['dbbench','啞鈴臥推','胸','啞鈴',8,12],['fly','啞鈴飛鳥','胸','啞鈴',10,15],['chestpress','機械胸推','胸','機械',8,12],['cablefly','繩索夾胸','胸','機械',10,15],['pecdeck','蝴蝶機夾胸','胸','機械',10,15],['dip','雙槓撐體','胸','自體重',6,12],['assistdip','輔助雙槓撐體','胸','機械',6,12,'assist'],['pushup','伏地挺身','胸','自體重',10,20],
+['inclinedb','上斜啞鈴臥推','胸','啞鈴',8,12],['dbbench','啞鈴臥推','胸','啞鈴',8,12],['fly','啞鈴飛鳥','胸','啞鈴',10,15],['chestpress','機械胸推','胸','機械',8,12],['inclinepress','上斜胸推機','胸','機械',8,12],['cablefly','繩索夾胸','胸','機械',10,15],['pecdeck','蝴蝶機夾胸','胸','機械',10,15],['dip','雙槓撐體','胸','自體重',6,12],['assistdip','輔助雙槓撐體','胸','機械',6,12,'assist'],['pushup','伏地挺身','胸','自體重',10,20],
 ['pullup','引體向上','背','自體重',5,10],['assistpull','輔助引體向上','背','機械',6,10,'assist'],['pulldown','滑輪下拉','背','機械',8,12],['cablerow','坐姿划船','背','機械',8,12],['machinerow','機械划船','背','機械',8,12],['tbarrow','T 槓划船','背','槓鈴',6,10],['dbrow','單臂啞鈴划船','背','啞鈴',8,12],['straightarm','直臂下拉','背','機械',10,15],['backext','山羊挺身','背','自體重',10,15],
 ['frontsquat','前蹲舉','腿','槓鈴',5,8],['goblet','高腳杯深蹲','腿','啞鈴',8,12],['hacksquat','哈克深蹲','腿','機械',8,12],['legpress','腿推','腿','機械',8,12],['rdl','羅馬尼亞硬舉','腿','槓鈴',6,10],['hipthrust','臀推','腿','槓鈴',8,12],['bss','保加利亞分腿蹲','腿','啞鈴',8,12],['lunge','弓箭步','腿','啞鈴',8,12],['legext','腿伸展','腿','機械',10,15],['legcurl','腿彎舉','腿','機械',10,15],['abduct','髖外展機','腿','機械',12,20],['adduct','髖內收機','腿','機械',12,20],['calf','提踵','腿','機械',10,15],
 ['dbohp','啞鈴肩推','肩','啞鈴',8,12],['machinepress','機械肩推','肩','機械',8,12],['lateral','側平舉','肩','啞鈴',12,15],['reversefly','反向飛鳥','肩','啞鈴',12,15],['facepull','臉拉','肩','機械',12,15],['uprightrow','直立划船','肩','槓鈴',10,12],
 ['bbcurl','槓鈴彎舉','手臂','槓鈴',8,12],['dbcurl','啞鈴彎舉','手臂','啞鈴',8,12],['hammer','錘式彎舉','手臂','啞鈴',8,12],['preacher','牧師椅彎舉','手臂','槓鈴',8,12],['pushdown','三頭下壓','手臂','機械',10,15],['ohext','繩索過頭三頭伸展','手臂','機械',10,15],['skull','仰臥三頭伸展','手臂','槓鈴',8,12],['closegrip','窄握臥推','手臂','槓鈴',6,10],
 ['legraise','懸垂舉腿','核心','自體重',10,15],['cablecrunch','跪姿繩索捲腹','核心','機械',10,15],['crunch','捲腹','核心','自體重',12,20],['abwheel','健腹輪','核心','其他',8,12]].map(([id,name,part,equip,repMin,repMax,kind])=>({id,name,part,equip,repMin,repMax,kind:kind||'w',note:''}));
-const DEFVER=2,APPVER='2026.11.29-9';
+const DEFVER=3,APPVER='2026.11.29-10';
+/* 舊 id 對應到內建動作（例如匯入時建立的自訂動作後來改為內建） */
+const ALIAS={'imp-inclinepress':'inclinepress'};
 const isA=id=>exById(id)?.kind==='assist';
 
 /* ---------- 狀態 ---------- */
@@ -319,16 +321,16 @@ function hydrate(o){
   S.exercises=(o.exercises&&Array.isArray(o.exercises.list)&&o.exercises.list.length)?o.exercises.list.map(normEx).filter(Boolean):DEF.map(e=>({...e}));EXM=null;
   if((S.settings.defVer||1)<DEFVER){const have=new Set(S.exercises.map(e=>e.id));DEF.forEach(e=>{if(!have.has(e.id))S.exercises.push({...e})});S.settings.defVer=DEFVER;S._mig=true;EXM=null}
   S.workouts=[];S.months=new Set();
-  for(const k in o)if(k.startsWith('m-')&&o[k]&&Array.isArray(o[k].list)){S.months.add(k);o[k].list.forEach(w=>{const n=normW(w);if(n)S.workouts.push(n)})}
+  for(const k in o)if(k.startsWith('m-')&&o[k]&&Array.isArray(o[k].list)){S.months.add(k);o[k].list.forEach(w=>{const n=normW(w);if(n){S.workouts.push(n);if((w.items||[]).some(it=>it&&ALIAS[it.ex])){(S._remap||(S._remap=new Set())).add(k);S._mig=true}}})}
   sortW();
-  S.draft=(o.draft&&o.draft.w&&o.draft.w.start)?o.draft.w:null;
+  S.draft=(o.draft&&o.draft.w&&o.draft.w.start)?o.draft.w:null;if(S.draft&&Array.isArray(S.draft.items))S.draft.items.forEach(it=>{if(it&&ALIAS[it.ex])it.ex=ALIAS[it.ex]});
   const okD=k=>typeof k==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(k);
   S.rest=new Set((o.rest&&Array.isArray(o.rest.list)?o.rest.list:[]).filter(okD));S.restDemo=new Set((o.rest&&Array.isArray(o.rest.demo)?o.rest.demo:[]).filter(okD));
 }
-function normEx(e){if(!e||!e.id||!e.name)return null;const mn=Math.max(1,parseInt(e.repMin)||8);return {id:String(e.id),name:String(e.name),part:PARTS.includes(e.part)?e.part:'其他',equip:EQUIP.includes(e.equip)?e.equip:'其他',repMin:mn,repMax:Math.max(mn,parseInt(e.repMax)||mn),kind:e.kind==='assist'?'assist':'w',note:String(e.note||'').slice(0,500)}}
+function normEx(e){if(!e||!e.id||!e.name||ALIAS[e.id])return null;const mn=Math.max(1,parseInt(e.repMin)||8);return {id:String(e.id),name:String(e.name),part:PARTS.includes(e.part)?e.part:'其他',equip:EQUIP.includes(e.equip)?e.equip:'其他',repMin:mn,repMax:Math.max(mn,parseInt(e.repMax)||mn),kind:e.kind==='assist'?'assist':'w',note:String(e.note||'').slice(0,500)}}
 function normW(w){if(!w||typeof w!=='object')return null;const start=+w.start;if(!start)return null;
   return {id:String(w.id||uid()),start,dur:(w.dur==null||w.dur==='')?null:(+w.dur||null),note:String(w.note||''),
-    items:(Array.isArray(w.items)?w.items:[]).map(it=>({ex:String(it&&it.ex),sets:(Array.isArray(it&&it.sets)?it.sets:[]).map(s=>({w:Math.max(0,+s.w||0),u:s.u==='lb'?'lb':'kg',r:Math.max(0,parseInt(s.r)||0),warm:!!s.warm})).filter(s=>s.r>0)})).filter(it=>it.sets.length)}}
+    items:(Array.isArray(w.items)?w.items:[]).map(it=>({ex:(x=>ALIAS[x]||x)(String(it&&it.ex)),sets:(Array.isArray(it&&it.sets)?it.sets:[]).map(s=>({w:Math.max(0,+s.w||0),u:s.u==='lb'?'lb':'kg',r:Math.max(0,parseInt(s.r)||0),warm:!!s.warm})).filter(s=>s.r>0)})).filter(it=>it.sets.length)}}
 
 /* ---------- 計算 ---------- */
 const working=sets=>sets.filter(s=>!s.warm&&s.r>0);
@@ -384,6 +386,7 @@ dbbench:{m:'胸大肌、三角肌前束、肱三頭肌',s:['坐在椅上，把�
 closegrip:{m:'肱三頭肌、胸大肌、三角肌前束',s:['躺在臥推椅上，握距約與肩同寬','把槓推出架子，肩胛骨收緊','手肘貼近身體，把槓放到胸口下方','用三頭肌把槓推回'],k:['握距太窄會讓手腕和手肘不舒服','手肘不要往外開','重量比一般臥推輕一些']},
 inclinedb:{m:'胸大肌上部、三角肌前束、肱三頭肌',s:['把椅背調到約 30～45 度','拿啞鈴坐好躺下，把啞鈴推到肩膀上方','慢慢往下放到上胸兩側','推回到手臂接近伸直'],k:['角度太高會變成以肩膀為主','肩胛骨保持收緊，臀部不要離開椅子','下放時手肘約在身體斜下方 45 度']},
 fly:{m:'胸大肌',s:['躺在平板椅上，雙手拿啞鈴在胸口上方，掌心相對','手肘維持微彎，雙手像抱大樹一樣往兩側打開','下放到胸部有伸展感、約與身體同高','用胸肌把啞鈴沿著弧線帶回上方'],k:['手肘角度全程固定，不要變成推的動作','重量不用重，重點是伸展和收縮','打開不要超過肩膀能承受的範圍']},
+inclinepress:{m:'胸大肌上部（鎖骨部）、三角肌前束、肱三頭肌',s:['調整座椅高度，讓握把大約在上胸、鎖骨下方的高度','背部和頭靠穩椅背，雙腳踩穩地面，握住把手','吐氣，往前上方推到手臂接近伸直','吸氣，慢慢回到起點，上胸有伸展感再推下一下'],k:['肩胛骨微微往後下收，肩膀不要聳起','手肘約在身體斜下方 45 度左右，不要完全向外張開','回程控制速度，不要讓配重片互撞','推到頂端時手肘不要鎖死']},
 chestpress:{m:'胸大肌、三角肌前束、肱三頭肌',s:['調整座椅高度，讓握把約在胸口中段','背部貼緊椅背，雙手握住把手','往前推到手臂接近伸直','慢慢回到起點，胸部有伸展感'],k:['肩膀不要聳起','回程控制住，不要讓配重片互撞','推到頂端時手肘不要鎖死']},
 cablefly:{m:'胸大肌',s:['把兩邊滑輪調到高處，雙手各拿一個把手','往前跨一步站穩，上半身微微前傾','手肘微彎，雙手往前下方畫弧線合攏','慢慢打開回到兩側，胸部有伸展感'],k:['手肘角度固定，用胸部發力，不是用手臂拉','身體保持穩定，不要前後晃','改變滑輪高度可以刺激胸部不同位置']},
 pecdeck:{m:'胸大肌',s:['調整座椅高度，讓握把或手臂墊約和肩同高','背部貼緊椅背','雙手往中間合攏，胸部用力夾','慢慢打開到胸部有伸展感'],k:['打開不要超過肩膀舒適的範圍','肩膀保持下沉，不要聳肩','頂端停一下效果更好']},
@@ -923,7 +926,7 @@ async function init(){
     else{try{await fbLoad();const u=await fbUser();if(!u){S.needLogin=true;render();return}be=makeFire(u)}catch(e){console.warn(e);S.loadErr={code:'fbload'};render();return}}
     backend=be||makeLocal()||memory}
   try{hydrate(await backend.load());S.ready=true}catch(e){console.warn(e);S.loadErr=e}
-  if(S.ready&&S._mig){S._mig=false;saveExercises();saveSettings()}
+  if(S.ready&&S._mig){S._mig=false;saveExercises();saveSettings();if(S._remap){saveMonths([...S._remap]);S._remap=null}}
   if(S.ready&&backend.kind==='fire')offerUpload();
   if(S.ready&&backend.kind==='local'){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}
   if(S.ready&&backend.kind==='memory')setTimeout(()=>toast('這個瀏覽器無法儲存資料，請改用 Safari 開啟'),800);
