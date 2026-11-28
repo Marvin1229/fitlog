@@ -113,7 +113,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .legend i.lsel{background:transparent;box-shadow:inset 0 0 0 2px var(--blue);border-radius:3px}
 .daypanel{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
 .mini{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;appearance:none;border:1px solid var(--line);background:var(--soft);color:inherit;font:inherit;border-radius:12px;padding:10px 12px;margin-top:8px;min-height:48px;cursor:pointer}
-.mini .small{white-space:nowrap}
+.mini .small{white-space:nowrap;flex-shrink:0}
 .guide ol,.guide ul{margin:6px 0 0;padding-left:1.4em}.guide li{margin:6px 0;line-height:1.55}
 .choice{display:block;width:100%;text-align:left;appearance:none;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;border-radius:14px;padding:14px 16px;margin-top:10px;cursor:pointer}.choice b{display:block;font-size:17px}.choice span{font-size:14px;color:var(--mute)}.choice:disabled{opacity:.5}
 .restcard{text-align:center;padding:22px 16px}.restcard b{display:block;font-size:20px;margin-bottom:4px}
@@ -240,7 +240,7 @@ const DEF=[['squat','槓鈴深蹲','腿','槓鈴',5,8],['bench','槓鈴臥推','
 ['dbohp','啞鈴肩推','肩','啞鈴',8,12],['machinepress','機械肩推','肩','機械',8,12],['lateral','側平舉','肩','啞鈴',12,15],['reversefly','反向飛鳥','肩','啞鈴',12,15],['facepull','臉拉','肩','機械',12,15],['uprightrow','直立划船','肩','槓鈴',10,12],
 ['bbcurl','槓鈴彎舉','手臂','槓鈴',8,12],['dbcurl','啞鈴彎舉','手臂','啞鈴',8,12],['hammer','錘式彎舉','手臂','啞鈴',8,12],['preacher','牧師椅彎舉','手臂','槓鈴',8,12],['pushdown','三頭下壓','手臂','機械',10,15],['ohext','繩索過頭三頭伸展','手臂','機械',10,15],['skull','仰臥三頭伸展','手臂','槓鈴',8,12],['closegrip','窄握臥推','手臂','槓鈴',6,10],
 ['legraise','懸垂舉腿','核心','自體重',10,15],['cablecrunch','跪姿繩索捲腹','核心','機械',10,15],['crunch','捲腹','核心','自體重',12,20],['abwheel','健腹輪','核心','其他',8,12]].map(([id,name,part,equip,repMin,repMax,kind])=>({id,name,part,equip,repMin,repMax,kind:kind||'w',note:''}));
-const DEFVER=2,APPVER='2026.11.29-6';
+const DEFVER=2,APPVER='2026.11.29-7';
 const isA=id=>exById(id)?.kind==='assist';
 
 /* ---------- 狀態 ---------- */
@@ -521,7 +521,7 @@ function calHTML(which,sel,dm){
 function dayPanel(k,dm){
   const ws=dm.get(k)||[],t=ymdP(k),today=ymd(Date.now()),isRest=S.rest.has(k);
   let h=`<div class="daypanel"><div class="row between gap"><b>${md(t)}（${wd(t)}）${k===today?' · 今天':''}</b><span class="mute small">${ws.length?`訓練 ${ws.length} 次`:isRest?'休息日':k>today?'還沒到':'沒有訓練'}</span></div>`;
-  ws.forEach(w=>h+=`<button class="mini" data-act="hOpen" data-id="${esc(w.id)}"><span class="names">${esc(wNames(w))}</span><span class="mute small">${hm(w.start)} · ${durTxt(w.dur)}</span></button>`);
+  ws.forEach(w=>h+=`<button class="mini" data-act="hOpen" data-id="${esc(w.id)}"><span class="names">${esc(wParts(w))}</span><span class="mute small">${hm(w.start)} · ${durTxt(w.dur)}</span></button>`);
   let b='';
   if(!ws.length)b+=`<button class="btn small${isRest?'':' primary'}" data-act="restToggle" data-v="${k}">${isRest?'取消休息日':'設為休息日'}</button>`;
   if(k<today)b+=`<button class="btn small" data-act="manual" data-v="${k}">補登這天的訓練</button>`;
@@ -793,7 +793,7 @@ const A={
   calMove(d){const c=S.cal[d.cal],t=new Date(c.y,c.m+(+d.v),1);S.cal[d.cal]={y:t.getFullYear(),m:t.getMonth()};render()},
   calDay(d){const k=d.v;if(d.cal==='train'){S.tSel=k;render();return}
     const ws=dayMap().get(k)||[];if(ws.length===1){histSheet(ws[0].id);return}
-    if(ws.length>1){openSheet(`<div class="row between"><h2>${md(ymdP(k))}（${wd(ymdP(k))}）</h2><button class="icon" data-act="close" aria-label="關閉">×</button></div>${ws.map(w=>`<button class="mini" data-act="hOpen" data-id="${esc(w.id)}"><span class="names">${esc(wNames(w))}</span><span class="mute small">${hm(w.start)} · ${durTxt(w.dur)}</span></button>`).join('')}`);return}
+    if(ws.length>1){openSheet(`<div class="row between"><h2>${md(ymdP(k))}（${wd(ymdP(k))}）</h2><button class="icon" data-act="close" aria-label="關閉">×</button></div>${ws.map(w=>`<button class="mini" data-act="hOpen" data-id="${esc(w.id)}"><span class="names">${esc(wParts(w))}</span><span class="mute small">${hm(w.start)} · ${durTxt(w.dur)}</span></button>`).join('')}`);return}
     toast(S.rest.has(k)?`${md(ymdP(k))} 是休息日`:`${md(ymdP(k))} 沒有訓練`)},
   restToggle(d){const k=d.v;if(S.rest.has(k)){S.rest.delete(k);S.restDemo.delete(k);toast(`已取消 ${md(ymdP(k))} 的休息日`)}else{S.rest.add(k);toast(`已把 ${md(ymdP(k))} 設為休息日`)}saveRest();render()},
   startFrom(){const seen=new Set(),list=[];for(const w of S.workouts){const key=w.items.map(i=>i.ex).join('|');if(seen.has(key))continue;seen.add(key);list.push(w);if(list.length>=20)break}
