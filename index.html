@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="FitLog">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3f1ec">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -187,7 +187,7 @@ select.big{display:block;width:100%;min-height:48px;border:1px solid var(--line)
 <body>
 <div class="app">
   <div class="top">
-    <div class="brand"><img src="apple-touch-icon.png?v=2" alt="" width="28" height="28" style="border-radius:7px;display:block">FitLog</div>
+    <div class="brand"><img src="apple-touch-icon.png?v=3" alt="" width="28" height="28" style="border-radius:7px;display:block">FitLog</div>
     <div class="pill" id="sync"><span class="dot pend"></span><span>載入中</span></div>
   </div>
   <main id="view"><div class="empty mute">載入中…</div></main>
@@ -240,7 +240,7 @@ const DEF=[['squat','槓鈴深蹲','腿','槓鈴',5,8],['bench','槓鈴臥推','
 ['dbohp','啞鈴肩推','肩','啞鈴',8,12],['machinepress','機械肩推','肩','機械',8,12],['lateral','側平舉','肩','啞鈴',12,15],['reversefly','反向飛鳥','肩','啞鈴',12,15],['facepull','臉拉','肩','機械',12,15],['uprightrow','直立划船','肩','槓鈴',10,12],
 ['bbcurl','槓鈴彎舉','手臂','槓鈴',8,12],['dbcurl','啞鈴彎舉','手臂','啞鈴',8,12],['hammer','錘式彎舉','手臂','啞鈴',8,12],['preacher','牧師椅彎舉','手臂','槓鈴',8,12],['pushdown','三頭下壓','手臂','機械',10,15],['ohext','繩索過頭三頭伸展','手臂','機械',10,15],['skull','仰臥三頭伸展','手臂','槓鈴',8,12],['closegrip','窄握臥推','手臂','槓鈴',6,10],
 ['legraise','懸垂舉腿','核心','自體重',10,15],['cablecrunch','跪姿繩索捲腹','核心','機械',10,15],['crunch','捲腹','核心','自體重',12,20],['abwheel','健腹輪','核心','其他',8,12]].map(([id,name,part,equip,repMin,repMax,kind])=>({id,name,part,equip,repMin,repMax,kind:kind||'w',note:''}));
-const DEFVER=2,APPVER='2026.11.29-8';
+const DEFVER=2,APPVER='2026.11.29-9';
 const isA=id=>exById(id)?.kind==='assist';
 
 /* ---------- 狀態 ---------- */
