@@ -240,7 +240,7 @@ const DEF=[['squat','槓鈴深蹲','腿','槓鈴',5,8],['bench','槓鈴臥推','
 ['dbohp','啞鈴肩推','肩','啞鈴',8,12],['machinepress','機械肩推','肩','機械',8,12],['lateral','側平舉','肩','啞鈴',12,15],['reversefly','反向飛鳥','肩','啞鈴',12,15],['facepull','臉拉','肩','機械',12,15],['uprightrow','直立划船','肩','槓鈴',10,12],
 ['bbcurl','槓鈴彎舉','手臂','槓鈴',8,12],['dbcurl','啞鈴彎舉','手臂','啞鈴',8,12],['hammer','錘式彎舉','手臂','啞鈴',8,12],['preacher','牧師椅彎舉','手臂','槓鈴',8,12],['pushdown','三頭下壓','手臂','機械',10,15],['ohext','繩索過頭三頭伸展','手臂','機械',10,15],['skull','仰臥三頭伸展','手臂','槓鈴',8,12],['closegrip','窄握臥推','手臂','槓鈴',6,10],
 ['legraise','懸垂舉腿','核心','自體重',10,15],['cablecrunch','跪姿繩索捲腹','核心','機械',10,15],['crunch','捲腹','核心','自體重',12,20],['abwheel','健腹輪','核心','其他',8,12]].map(([id,name,part,equip,repMin,repMax,kind])=>({id,name,part,equip,repMin,repMax,kind:kind||'w',note:''}));
-const DEFVER=2,APPVER='2026.11.29-5';
+const DEFVER=2,APPVER='2026.11.29-6';
 const isA=id=>exById(id)?.kind==='assist';
 
 /* ---------- 狀態 ---------- */
@@ -275,6 +275,21 @@ function makeLocal(){
     async write(k,v){v===null?localStorage.removeItem(LS+k):localStorage.setItem(LS+k,JSON.stringify(v))}};
 }
 const memory={kind:'memory',async load(){return {}},async write(){}};
+/* Firebase：GitHub 版用的雲端帳號儲存（在 Claude 裡打開時不會用到） */
+const FB_CFG={apiKey:"AIzaSyD16dzJo-Z3GAjNrn1ucwam4Fm6PIRUF6M",authDomain:"fitlog-1097d.firebaseapp.com",projectId:"fitlog-1097d",storageBucket:"fitlog-1097d.firebasestorage.app",messagingSenderId:"468196257030",appId:"1:468196257030:web:6cffede1150fe7c70c4287"};
+const FBU='https://www.gstatic.com/firebasejs/13.2.0/';let FBX=null;
+async function fbLoad(){if(FBX)return FBX;
+  const [ap,au,fs]=await Promise.all([import(FBU+'firebase-app.js'),import(FBU+'firebase-auth.js'),import(FBU+'firebase-firestore.js')]);
+  const app=ap.initializeApp(FB_CFG),auth=au.getAuth(app);let db;
+  try{db=fs.initializeFirestore(app,{localCache:fs.persistentLocalCache({tabManager:fs.persistentMultipleTabManager()})})}catch(e){console.warn(e);db=fs.getFirestore(app)}
+  FBX={auth,db,fs,au};return FBX}
+const fbUser=()=>new Promise(r=>{const off=FBX.au.onAuthStateChanged(FBX.auth,u=>{off();r(u)})});
+function makeFire(user){const {db,fs}=FBX,col=fs.collection(db,'users',user.uid,'data');
+  return {kind:'fire',email:user.email||'',
+    async load(){let snap;try{snap=await timeout(fs.getDocs(col),9000)}catch(e){snap=await fs.getDocsFromCache(col);S.offline=true}
+      const o={};snap.forEach(d=>{o[d.id]=d.data()});return o},
+    async write(k,v){const ref=fs.doc(db,'users',user.uid,'data',k);v===null?await fs.deleteDoc(ref):await fs.setDoc(ref,JSON.parse(JSON.stringify(v)))}}}
+const fbErr=e=>{const c=e&&e.code||'';return c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')||c.includes('invalid-email')?'Email 或密碼不正確':c.includes('too-many-requests')?'嘗試太多次了，請過幾分鐘再試':c.includes('network')?'網路連線失敗，請確認有連上網路':c.includes('missing-password')?'請輸入密碼':'登入失敗（'+(c||'未知錯誤')+'）'};
 const Q={};
 function put(k,v){if(!S.ready)return;const s=Q[k]||(Q[k]={busy:false,has:false,v:null});s.v=v;s.has=true;if(!s.busy)pump(k)}
 async function pump(k){const s=Q[k];s.busy=true;pend++;syncUI();
@@ -282,10 +297,11 @@ async function pump(k){const s=Q[k];s.busy=true;pend++;syncUI();
     if(e&&(e.code==='quota_exceeded'||e.name==='QuotaExceededError'))toast('儲存空間已滿，請先匯出備份');else toast('儲存失敗，請稍後再試')}}
   s.busy=false;pend--;syncUI()}
 function syncUI(){const el=$('#sync');if(!el)return;let c='',t='';
-  if(!S.ready){c=S.loadErr?'err':'pend';t=S.loadErr?'讀取失敗':'載入中'}
-  else if(pend){c='pend';t='儲存中…'}
+  if(S.needLogin){c='warn';t='尚未登入'}
+  else if(!S.ready){c=S.loadErr?'err':'pend';t=S.loadErr?'讀取失敗':'載入中'}
+  else if(pend){c='pend';t=backend.kind==='fire'&&!navigator.onLine?'離線中，連線後同步':'儲存中…'}
   else if(syncErr){c='err';t='儲存失敗'}
-  else if(backend.kind==='cloud'){t='已同步到雲端'}
+  else if(backend.kind==='cloud'||backend.kind==='fire'){t='已同步到雲端'}
   else if(backend.kind==='local'){t='存在這支手機'}
   else {c='warn';t='無法儲存'}
   el.innerHTML=`<span class="dot ${c}"></span><span>${t}</span>`}
@@ -468,13 +484,22 @@ document.addEventListener('click',e=>{const h=e.target.closest('.fig');if(!h||!h
 function render(){
   ro.disconnect();Object.keys(CH).forEach(k=>delete CH[k]);
   const v=$('#view');
-  if(!S.ready){v.innerHTML=S.loadErr?`<div class="card empty"><h2>暫時讀不到資料</h2><p class="mute">網路可能不穩，稍後再試一次。資料不會因此遺失。</p><button class="btn primary mt" data-act="retry">重新載入</button></div>`:`<div class="empty mute">載入中…</div>`;syncUI();return}
+  if(S.needLogin){v.innerHTML=loginHTML();syncUI();return}
+  if(!S.ready){v.innerHTML=S.loadErr&&S.loadErr.code==='fbload'?`<div class="card empty"><h2>連不上雲端服務</h2><p class="mute">第一次登入需要網路。請確認手機有連上網路後再試一次。</p><button class="btn primary mt" data-act="retry">重新載入</button></div>`:S.loadErr?`<div class="card empty"><h2>暫時讀不到資料</h2><p class="mute">網路可能不穩，稍後再試一次。資料不會因此遺失。</p><button class="btn primary mt" data-act="retry">重新載入</button></div>`:`<div class="empty mute">載入中…</div>`;syncUI();return}
   v.innerHTML=({train:vTrain,hist:vHist,prog:vProg,stats:vStats,more:vMore}[S.tab])();
   document.querySelectorAll('.tab').forEach(b=>{b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false');const ld=b.querySelector('.ld');
     if(b.dataset.tab==='train'&&S.draft&&!ld)b.insertAdjacentHTML('beforeend','<i class="ld" aria-label="訓練進行中"></i>');if(ld&&!(b.dataset.tab==='train'&&S.draft))ld.remove()});
   v.querySelectorAll('.fig').forEach(h=>ro.observe(h));
   syncUI();tick();
 }
+
+/* 登入頁 */
+function loginHTML(){return `<h1 class="h1">登入 FitLog</h1><section class="card"><p class="mute small" style="margin-top:0">用你在 Firebase 建立的 Email 和密碼登入。登入後，訓練紀錄會自動存到雲端，換手機登入也看得到。</p>
+  <form id="loginForm"><label class="fld"><span>Email</span><input id="lgE" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" required></label>
+  <label class="fld"><span>密碼</span><input id="lgP" type="password" autocomplete="current-password" required></label>
+  <p id="lgMsg" class="small" style="color:var(--acc);min-height:1.5em;margin:4px 0"></p>
+  <button class="btn primary big" type="submit" id="lgBtn">登入</button></form>
+  <button class="btn link" data-act="forgot">忘記密碼</button></section>`}
 
 /* 訓練頁 */
 function vTrain(){return cur()?vEditor():vHome()}
@@ -519,7 +544,7 @@ function vHome(){
   `;
   h+=`<section class="card">${calHTML('train',S.tSel,dm)}${dayPanel(S.tSel,dm)}</section>
   <div class="figs">${fg('本週訓練',`${wk.length}<small>次</small>`)}${fg('本週時長',`${nf(wk.reduce((a,w)=>a+(w.dur||0),0),0)}<small>分</small>`)}${fg('本週訓練量',volFig(wk.reduce((a,w)=>a+wVol(w),0)))}</div>`;
-  if(backend.kind!=='cloud'&&S.workouts.length>=3&&Date.now()-(S.settings.lastExport||0)>14*DAY)
+  if(backend.kind!=='cloud'&&backend.kind!=='fire'&&S.workouts.length>=3&&Date.now()-(S.settings.lastExport||0)>14*DAY)
     h+=`<div class="card notice"><b>記得備份</b><p class="mute small">資料只存在這支手機的瀏覽器裡，刪除主畫面圖示或清除 Safari 資料就會不見。建議每兩週匯出一次。</p><button class="btn small mt" data-act="tab" data-tab="more">前往備份</button></div>`;
   return h;
 }
@@ -623,10 +648,10 @@ function vMore(){
   <label class="fld"><span>自訂秒數</span><input data-f="rest" inputmode="numeric" pattern="[0-9]*" value="${st.rest}"></label>
   <h3 class="mt">加重幅度</h3><p class="mute small">每組都做到目標次數上限時，下次建議增加的重量。</p><div class="grid2"><label class="fld"><span>公斤</span><input data-f="incKg" inputmode="decimal" value="${st.incKg}"></label><label class="fld"><span>磅</span><input data-f="incLb" inputmode="decimal" value="${st.incLb}"></label></div>
   <h3 class="mt">外觀</h3>${seg('setTheme',[['auto','跟隨系統'],['light','淺色'],['dark','深色']],st.theme)}</section>`;
-  const where=backend.kind==='cloud'?'你的 Claude 帳號雲端（只有你看得到，換手機登入同一個帳號也看得到）':backend.kind==='local'?'這支手機的瀏覽器裡':'目前無法儲存，關掉頁面資料就會消失';
+  const where=backend.kind==='fire'?`你的 FitLog 雲端帳號（${esc(backend.email)}），換手機登入就能看到`:backend.kind==='cloud'?'你的 Claude 帳號雲端（只有你看得到，換手機登入同一個帳號也看得到）':backend.kind==='local'?'這支手機的瀏覽器裡':'目前無法儲存，關掉頁面資料就會消失';
   h+=`<section class="card"><h3>資料備份</h3><p class="mute small">資料儲存在：${where}。</p><p class="mute small">${st.lastExport?`上次匯出：${ymd(st.lastExport)}`:'還沒有匯出過備份'} · 共 ${S.workouts.length} 次訓練</p>
   <div class="row gap mt"><button class="btn" data-act="expJson">匯出備份（JSON）</button><button class="btn" data-act="expCsv">匯出 CSV</button><button class="btn" data-act="imp">匯入備份</button></div>
-  <p class="mute small">CSV 可以用 Excel 開啟做進一步分析；JSON 備份可以再匯入回這個 App。</p>
+  <p class="mute small">CSV 可以用 Excel 開啟做進一步分析；JSON 備份可以再匯入回這個 App。</p>${backend.kind==='fire'?'<h3 class="mt">帳號</h3><p class="mute small">'+esc(backend.email)+'</p><button class="btn" data-act="logout">登出</button>':''}
   <h3 class="mt">示範資料</h3><p class="mute small">放入過去一個月（約 15 次）的範例訓練，先看看紀錄、進度、統計的樣子，之後可以一鍵清除。</p>${hasDemo()?'<button class="btn" data-act="demoClear">清除示範資料</button>':'<button class="btn" data-act="demo">載入一個月示範資料</button>'}</section>`;
   h+=`<section class="card" style="padding:0"><button class="lrow" style="padding:16px 14px;border:0" data-act="libOpen"><b style="font-size:18px">動作庫</b><span>${S.exercises.length} 個動作　›</span></button></section>`;
   h+=`<p class="mute small" style="text-align:center;margin-top:16px">FitLog 版本 ${APPVER}</p>`;
@@ -821,6 +846,9 @@ const A={
   setTheme(d){S.settings.theme=d.v;saveSettings();applyTheme();render()},
   exNew(){exEditSheet(null,null,S.libQ)},exEdit(d){exEditSheet(d.id)},
   libOpen(){openLib()},
+  forgot(){const e=($('#lgE')?.value||'').trim();if(!e){toast('請先在上面輸入你的 Email');return}
+    FBX.au.sendPasswordResetEmail(FBX.auth,e).then(()=>toast('已寄出重設密碼的信，請到信箱查看')).catch(x=>toast(fbErr(x)))},
+  logout(){confirmBox('登出','登出後要重新輸入 Email 和密碼才能看到紀錄。雲端上的資料不會被刪除。','登出',async()=>{try{await FBX.au.signOut(FBX.auth)}catch(e){}location.reload()},false)},
   async expJson(){const data={app:'liftlog',version:1,exportedAt:new Date().toISOString(),settings:S.settings,exercises:S.exercises,workouts:S.workouts,restDays:[...S.rest].sort()};
     if(await saveFile(`FitLog備份-${ymd(Date.now())}.json`,JSON.stringify(data,null,1))){markExported();toast('已匯出備份')}},
   async expCsv(){if(!S.workouts.length){toast('還沒有紀錄可以匯出');return}if(await saveFile(`FitLog紀錄-${ymd(Date.now())}.csv`,csvText()))toast('已匯出 CSV')},
@@ -858,6 +886,10 @@ function onField(el){
     if(f==='rest')document.querySelectorAll('[data-act=setRest]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v==String(S.settings.rest))))}
 }
 document.addEventListener('input',e=>onField(e.target));
+document.addEventListener('submit',async e=>{if(e.target.id!=='loginForm')return;e.preventDefault();
+  const em=$('#lgE').value.trim(),pw=$('#lgP').value,msg=$('#lgMsg'),btn=$('#lgBtn');msg.textContent='';btn.disabled=true;btn.textContent='登入中…';
+  try{const cr=await FBX.au.signInWithEmailAndPassword(FBX.auth,em,pw);backend=makeFire(cr.user);S.needLogin=false;await init()}
+  catch(x){msg.textContent=fbErr(x);btn.disabled=false;btn.textContent='登入'}});
 document.addEventListener('change',e=>{const el=e.target;
   if(el.id==='progEx'){S.prog.ex=el.value;render();return}
   if(el.id==='impFile'){const f=el.files&&el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>importData(String(r.result));r.readAsText(f);return}
@@ -875,11 +907,24 @@ const themeObs=new MutationObserver(applyTheme);themeObs.observe(document.docume
 
 /* ---------- 啟動 ---------- */
 let ticker=null;
+/* 第一次登入：把這支手機裡原本的紀錄搬上雲端 */
+async function offerUpload(){
+  try{if(S.workouts.length||localStorage.getItem(LS+'_uploaded'))return}catch(e){return}
+  const loc=makeLocal();if(!loc)return;const o=await loc.load();
+  const n=Object.keys(o).filter(k=>k.startsWith('m-')&&o[k]&&Array.isArray(o[k].list)).reduce((a,k)=>a+o[k].list.length,0);if(!n)return;
+  openSheet(`<h2>把手機裡的紀錄搬到雲端？</h2><p class="mute">這支手機裡有 ${n} 次訓練紀錄（還有自訂動作、休息日和設定）。上傳後就會存在你的雲端帳號，換手機也看得到。</p>
+  <div class="row gap mt"><button class="btn primary" data-act="up">上傳到雲端</button><button class="btn" data-act="noUp">先不要</button></div>`,
+  {up(){hydrate(o);saveSettings();saveExercises();saveRest();saveMonths([...S.months]);if(S.draft)saveDraftNow();try{localStorage.setItem(LS+'_uploaded','1')}catch(e){}closeSheet();render();toast(`已上傳 ${S.workouts.length} 次訓練到雲端`)},
+   noUp(){try{localStorage.setItem(LS+'_uploaded','1')}catch(e){}closeSheet()}})}
 async function init(){
-  S.ready=false;S.loadErr=null;applyTheme();render();
-  if(!backend){let be=null;try{be=await makeCloud()}catch(e){}backend=be||makeLocal()||memory}
+  S.ready=false;S.loadErr=null;S.needLogin=false;applyTheme();render();if(!ticker)ticker=setInterval(tick,500);
+  if(!backend){let be=null;
+    if(window.claude&&typeof window.claude.use==='function'){try{be=await makeCloud()}catch(e){}}
+    else{try{await fbLoad();const u=await fbUser();if(!u){S.needLogin=true;render();return}be=makeFire(u)}catch(e){console.warn(e);S.loadErr={code:'fbload'};render();return}}
+    backend=be||makeLocal()||memory}
   try{hydrate(await backend.load());S.ready=true}catch(e){console.warn(e);S.loadErr=e}
   if(S.ready&&S._mig){S._mig=false;saveExercises();saveSettings()}
+  if(S.ready&&backend.kind==='fire')offerUpload();
   if(S.ready&&backend.kind==='local'){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}
   if(S.ready&&backend.kind==='memory')setTimeout(()=>toast('這個瀏覽器無法儲存資料，請改用 Safari 開啟'),800);
   applyTheme();render();if(!ticker)ticker=setInterval(tick,500);
