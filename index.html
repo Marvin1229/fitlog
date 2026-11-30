@@ -250,7 +250,7 @@ const DEF=[['squat','槓鈴深蹲','腿','槓鈴',5,8],['bench','槓鈴臥推','
 ['dbohp','啞鈴肩推','肩','啞鈴',8,12],['machinepress','機械肩推','肩','機械',8,12],['lateral','側平舉','肩','啞鈴',12,15],['cablelateral','繩索側平舉','肩','機械',12,15],['reversefly','反向飛鳥','肩','啞鈴',12,15],['reversepec','反向蝴蝶機','肩','機械',12,15],['facepull','臉拉','肩','機械',12,15],['uprightrow','直立划船','肩','槓鈴',10,12],
 ['bbcurl','槓鈴彎舉','手臂','槓鈴',8,12],['dbcurl','啞鈴彎舉','手臂','啞鈴',8,12],['hammer','錘式彎舉','手臂','啞鈴',8,12],['cablecurl','繩索彎舉','手臂','機械',10,15],['preacher','牧師椅彎舉','手臂','槓鈴',8,12],['pushdown','滑輪三頭肌下壓','手臂','機械',10,15],['ohext','繩索過頭三頭伸展','手臂','機械',10,15],['skull','仰臥三頭伸展','手臂','槓鈴',8,12],['closegrip','窄握臥推','手臂','槓鈴',6,10],
 ['legraise','懸垂舉腿','核心','自體重',10,15],['cablecrunch','跪姿繩索捲腹','核心','機械',10,15],['crunch','捲腹','核心','自體重',12,20],['abwheel','健腹輪','核心','其他',8,12]].map(([id,name,part,equip,repMin,repMax,kind])=>({id,name,part,equip,repMin,repMax,kind:kind||'w',note:''}));
-const DEFVER=4,APPVER='2026.11.30-5';
+const DEFVER=4,APPVER='2026.11.30-6';
 /* 內建動作改名：只改還是舊預設名稱的（使用者自己改過的名字不動） */
 const RENAMED={chestpress:'機械胸推',pulldown:'滑輪下拉',cablerow:'坐姿划船',machinerow:'機械划船',pushdown:'三頭下壓'};
 /* 舊 id 對應到內建動作（例如匯入時建立的自訂動作後來改為內建） */
@@ -650,8 +650,7 @@ function vHome(){
   <button class="btn primary big" data-act="start">開始訓練</button>
   ${dm.has(today)?'':`<button class="btn full" style="margin-top:8px" data-act="restToggle" data-v="${today}">今天休息</button>`}</section>
   `;
-  h+=`<section class="card">${calHTML('train',S.tSel,dm)}${dayPanel(S.tSel,dm)}</section>
-  <div class="figs">${fg('本週訓練',`${wk.length}<small>次</small>`)}${fg('本週時長',`${nf(wk.reduce((a,w)=>a+(w.dur||0),0),0)}<small>分</small>`)}${fg('本週訓練量',volFig(wk.reduce((a,w)=>a+wVol(w),0)))}</div>`;
+  h+=`<section class="card">${calHTML('train',S.tSel,dm)}${dayPanel(S.tSel,dm)}</section>`;
   if(backend.kind!=='cloud'&&backend.kind!=='fire'&&S.workouts.length>=3&&Date.now()-(S.settings.lastExport||0)>14*DAY)
     h+=`<div class="card notice"><b>記得備份</b><p class="mute small">資料只存在這支手機的瀏覽器裡，刪除主畫面圖示或清除 Safari 資料就會不見。建議每兩週匯出一次。</p><button class="btn small mt" data-act="tab" data-tab="more">前往備份</button></div>`;
   return h;
