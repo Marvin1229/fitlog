@@ -171,7 +171,7 @@ select.big{display:block;width:100%;min-height:48px;border:1px solid var(--line)
 .pick.in{opacity:.55}
 /* 底部 */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);padding:4px max(6px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px,env(safe-area-inset-left))}
-.tabs nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:640px;margin:0 auto}
+.tabs nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:640px;margin:0 auto}
 .tab{appearance:none;position:relative;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px;justify-content:center;cursor:pointer}
 .tab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tab[aria-current=page]{color:var(--acc)}
@@ -208,7 +208,6 @@ select.big{display:block;width:100%;min-height:48px;border:1px solid var(--line)
   <button class="tab" data-act="tab" data-tab="train"><svg viewBox="0 0 24 24"><path d="M6 7v10M3.5 9.5v5M18 7v10M20.5 9.5v5M6 12h12"/></svg>訓練</button>
   <button class="tab" data-act="tab" data-tab="hist"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>紀錄</button>
   <button class="tab" data-act="tab" data-tab="prog"><svg viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M5 15l4-4 3 3 7-7"/><path d="M15 7h4v4"/></svg>進度</button>
-  <button class="tab" data-act="tab" data-tab="stats"><svg viewBox="0 0 24 24"><path d="M6 19v-6M12 19V6M18 19v-9"/></svg>統計</button>
   <button class="tab" data-act="tab" data-tab="more"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>設定</button>
 </nav></div>
 <div id="sheet" hidden><div class="sbg" data-act="close"></div><div class="scard" id="scard" role="dialog" aria-modal="true"></div></div>
@@ -251,7 +250,7 @@ const DEF=[['squat','槓鈴深蹲','腿','槓鈴',5,8],['bench','槓鈴臥推','
 ['dbohp','啞鈴肩推','肩','啞鈴',8,12],['machinepress','機械肩推','肩','機械',8,12],['lateral','側平舉','肩','啞鈴',12,15],['cablelateral','繩索側平舉','肩','機械',12,15],['reversefly','反向飛鳥','肩','啞鈴',12,15],['reversepec','反向蝴蝶機','肩','機械',12,15],['facepull','臉拉','肩','機械',12,15],['uprightrow','直立划船','肩','槓鈴',10,12],
 ['bbcurl','槓鈴彎舉','手臂','槓鈴',8,12],['dbcurl','啞鈴彎舉','手臂','啞鈴',8,12],['hammer','錘式彎舉','手臂','啞鈴',8,12],['cablecurl','繩索彎舉','手臂','機械',10,15],['preacher','牧師椅彎舉','手臂','槓鈴',8,12],['pushdown','滑輪三頭肌下壓','手臂','機械',10,15],['ohext','繩索過頭三頭伸展','手臂','機械',10,15],['skull','仰臥三頭伸展','手臂','槓鈴',8,12],['closegrip','窄握臥推','手臂','槓鈴',6,10],
 ['legraise','懸垂舉腿','核心','自體重',10,15],['cablecrunch','跪姿繩索捲腹','核心','機械',10,15],['crunch','捲腹','核心','自體重',12,20],['abwheel','健腹輪','核心','其他',8,12]].map(([id,name,part,equip,repMin,repMax,kind])=>({id,name,part,equip,repMin,repMax,kind:kind||'w',note:''}));
-const DEFVER=4,APPVER='2026.11.30-4';
+const DEFVER=4,APPVER='2026.11.30-5';
 /* 內建動作改名：只改還是舊預設名稱的（使用者自己改過的名字不動） */
 const RENAMED={chestpress:'機械胸推',pulldown:'滑輪下拉',cablerow:'坐姿划船',machinerow:'機械划船',pushdown:'三頭下壓'};
 /* 舊 id 對應到內建動作（例如匯入時建立的自訂動作後來改為內建） */
@@ -582,7 +581,7 @@ function render(){
   if(S.needLogin){v.innerHTML=S.signup?signupHTML():loginHTML();syncUI();return}
   if(S.needInvite){v.innerHTML=inviteHTML();syncUI();return}
   if(!S.ready){v.innerHTML=S.loadErr&&(S.loadErr.code==='fbload'||S.loadErr.code==='offline1')?`<div class="card empty"><h2>連不上雲端服務</h2><p class="mute">第一次登入需要網路。請確認手機有連上網路後再試一次。</p><button class="btn primary mt" data-act="retry">重新載入</button></div>`:S.loadErr?`<div class="card empty"><h2>暫時讀不到資料</h2><p class="mute">網路可能不穩，稍後再試一次。資料不會因此遺失。</p><button class="btn primary mt" data-act="retry">重新載入</button></div>`:`<div class="empty mute">載入中…</div>`;syncUI();return}
-  v.innerHTML=({train:vTrain,hist:vHist,prog:vProg,stats:vStats,more:vMore}[S.tab])();
+  v.innerHTML=(({train:vTrain,hist:vHist,prog:vProg,more:vMore})[S.tab]||vTrain)();
   document.querySelectorAll('.tab').forEach(b=>{b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false');const ld=b.querySelector('.ld');
     if(b.dataset.tab==='train'&&S.draft&&!ld)b.insertAdjacentHTML('beforeend','<i class="ld" aria-label="訓練進行中"></i>');if(ld&&!(b.dataset.tab==='train'&&S.draft))ld.remove()});
   v.querySelectorAll('.fig').forEach(h=>ro.observe(h));
@@ -730,31 +729,11 @@ function vProg(){
   return h;
 }
 
-/* 統計頁 */
-function vStats(){
-  let h=`<h1 class="h1">訓練統計</h1>`;
-  if(!S.workouts.length)return h+`<div class="card empty mute">完成幾次訓練後，就能看到每週次數、時長與各部位的訓練量。</div>`;
-  const St=S.stats,u=U();h+=chips('sRange',RANGES.map(r=>[r[0],r[1]]),St.range);
-  const t0=since(St.range),ws=S.workouts.filter(w=>w.start>=t0),tot=ws.reduce((a,w)=>a+(w.dur||0),0),withDur=ws.filter(w=>w.dur>0);
-  h+=`<div class="figs f4">${fg('訓練次數',`${ws.length}<small>次</small>`)}${fg('總時長',`${nf(tot/60,1)}<small>小時</small>`)}${fg('平均每次',withDur.length?`${nf(tot/withDur.length,0)}<small>分</small>`:'—')}${fg('總訓練量',`${nf(fromKg(ws.reduce((a,w)=>a+wVol(w),0),u)/1000,1)}<small>千${u}</small>`)}</div>`;
-  const nowW=weekStart(Date.now());let startW=St.range==='all'?weekStart(S.workouts[S.workouts.length-1].start):weekStart(t0);
-  const maxWeeks=52;let weeks=Math.round((nowW-startW)/(7*DAY))+1;let capped=false;if(weeks>maxWeeks){weeks=maxWeeks;capped=true}
-  const bars=[];for(let k=weeks-1;k>=0;k--){const a=nowW-k*7*DAY,d=new Date(a);d.setDate(d.getDate()+7);const b=d.getTime();const l=S.workouts.filter(w=>w.start>=a&&w.start<b);
-    const v=St.wm==='n'?l.length:l.reduce((s,w)=>s+(w.dur||0),0);bars.push({v,lab:md(a),tip:[`${md(a)} 那週`,St.wm==='n'?`${v} 次訓練`:`${durTxt(v)}`]})}
-  CH.wchart={type:'bars',bars,sel:null,label:'每週訓練',ytick:v=>St.wm==='n'?nf(v,0):nf(v,0)};
-  h+=`<section class="card"><div class="row between"><h3>每週${St.wm==='n'?'訓練次數':'運動時長（分鐘）'}</h3></div>${seg('sWm',[['n','次數'],['dur','時長']],St.wm)}<div class="fig short" id="wchart"></div>${capped?'<p class="mute small">只顯示最近 52 週。</p>':''}</section>`;
-  const parts={};ws.forEach(w=>w.items.forEach(it=>{const p=exById(it.ex)?.part||'其他';const s=working(it.sets);if(!s.length)return;const o=parts[p]||(parts[p]={sets:0,vol:0});o.sets+=s.length;if(!isA(it.ex)){const m=vm(it.ex);s.forEach(x=>o.vol+=toKg(x.w,x.u)*x.r*m)}}));
-  const rows=Object.entries(parts).sort((a,b)=>b[1].sets-a[1].sets),mx=Math.max(1,...rows.map(r=>r[1].sets));
-  h+=`<section class="card"><h3>各部位訓練量</h3><p class="mute small">以正式組數計算（不含熱身組）。</p>${rows.length?rows.map(([p,o])=>`<div class="pbar"><span>${esc(p)}</span><div class="track"><i style="width:${(o.sets/mx*100).toFixed(1)}%"></i></div><span class="v"><b>${o.sets} 組</b> · ${nf(fromKg(o.vol,u),0)} ${u}</span></div>`).join(''):'<p class="mute">這段時間沒有資料。</p>'}</section>`;
-  return h;
-}
-
-/* 設定頁 */
 function vMore(){
   const st=S.settings;
   let h=`<h1 class="h1">設定</h1><section class="card"><h3>公斤／磅換算</h3><div class="conv"><label class="fld"><span>公斤 kg</span><input id="cvKg" inputmode="decimal" placeholder="0" value="${esc(S.cv.kg)}" autocomplete="off"></label><span class="eq">=</span><label class="fld"><span>磅 lb</span><input id="cvLb" inputmode="decimal" placeholder="0" value="${esc(S.cv.lb)}" autocomplete="off"></label></div>
   <p class="mute small" style="margin:0">輸入任一邊，另一邊會自動換算。1 kg ≈ 2.2046 lb，1 lb ≈ 0.4536 kg</p></section>
-  <section class="card"><h3>重量單位</h3><p class="mute small">新的一組預設用這個單位，圖表與統計也會換算成這個單位。每一組都還是可以單獨切換。</p>${seg('setUnit',[['kg','公斤 kg'],['lb','磅 lb']],st.unit)}
+  <section class="card"><h3>重量單位</h3><p class="mute small">新的一組預設用這個單位，圖表也會換算成這個單位。每一組都還是可以單獨切換。</p>${seg('setUnit',[['kg','公斤 kg'],['lb','磅 lb']],st.unit)}
   <h3 class="mt">組間休息</h3><p class="mute small">按下一組的「完成」就會開始倒數，時間到會發出提示音（手機靜音時不會響）。</p>${seg('setRest',[[60,'60 秒'],[90,'90 秒'],[120,'2 分'],[180,'3 分']],st.rest)}
   <label class="fld"><span>自訂秒數</span><input data-f="rest" inputmode="numeric" pattern="[0-9]*" value="${st.rest}"></label>
   <h3 class="mt">加重幅度</h3><p class="mute small">每組都做到目標次數上限時，下次建議增加的重量。</p><div class="grid2"><label class="fld"><span>公斤</span><input data-f="incKg" inputmode="decimal" value="${st.incKg}"></label><label class="fld"><span>磅</span><input data-f="incLb" inputmode="decimal" value="${st.incLb}"></label></div>
@@ -763,7 +742,7 @@ function vMore(){
   h+=`<section class="card"><h3>資料備份</h3><p class="mute small">資料儲存在：${where}。</p><p class="mute small">${st.lastExport?`上次匯出：${ymd(st.lastExport)}`:'還沒有匯出過備份'} · 共 ${S.workouts.length} 次訓練</p>
   <div class="row gap mt"><button class="btn" data-act="expJson">匯出備份（JSON）</button><button class="btn" data-act="expCsv">匯出 CSV</button><button class="btn" data-act="imp">匯入備份</button></div>
   <p class="mute small">CSV 可以用 Excel 開啟做進一步分析；JSON 備份可以再匯入回這個 App。</p>${backend.kind==='fire'?'<h3 class="mt">帳號</h3><p class="mute small">'+esc(backend.email)+(S.isAdmin?'（管理者）':'')+'</p><div class="row gap">'+(S.isAdmin?'<button class="btn" data-act="invOpen">邀請碼</button>':'')+'<button class="btn" data-act="logout">登出</button></div>':''}
-  <h3 class="mt">示範資料</h3><p class="mute small">放入過去一個月（約 15 次）的範例訓練，先看看紀錄、進度、統計的樣子，之後可以一鍵清除。</p>${hasDemo()?'<button class="btn" data-act="demoClear">清除示範資料</button>':'<button class="btn" data-act="demo">載入一個月示範資料</button>'}</section>`;
+  <h3 class="mt">示範資料</h3><p class="mute small">放入過去一個月（約 15 次）的範例訓練，先看看紀錄和進度的樣子，之後可以一鍵清除。</p>${hasDemo()?'<button class="btn" data-act="demoClear">清除示範資料</button>':'<button class="btn" data-act="demo">載入一個月示範資料</button>'}</section>`;
   h+=`<section class="card" style="padding:0"><button class="lrow" style="padding:16px 14px;border:0;border-bottom:1px solid var(--line)" data-act="tplManage"><b style="font-size:18px">訓練範本</b><span>${S.templates.length} 個範本　›</span></button><button class="lrow" style="padding:16px 14px;border:0" data-act="libOpen"><b style="font-size:18px">動作庫</b><span>${S.exercises.length} 個動作　›</span></button></section>`;
   h+=`<p class="mute small" style="text-align:center;margin-top:16px">FitLog 版本 ${APPVER}</p>`;
   return h;
@@ -1003,7 +982,7 @@ const A={
   cancelEdit(){S.editing=null;S.tab=S.draft?'train':'hist';render()},
   hOpen(d){histSheet(d.id)},
   pMetric(d){S.prog.metric=d.v;render()},pRange(d){S.prog.range=d.v;render()},
-  sRange(d){S.stats.range=d.v;render()},sWm(d){S.stats.wm=d.v;render()},
+
   setUnit(d){S.settings.unit=d.v;saveSettings();render()},
   setRest(d){S.settings.rest=+d.v;saveSettings();render()},
   setTheme(d){S.settings.theme=d.v;saveSettings();applyTheme();render()},
