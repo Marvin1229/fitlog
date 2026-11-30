@@ -158,6 +158,12 @@ select.big{display:block;width:100%;min-height:48px;border:1px solid var(--line)
 /* 動作庫 */
 .lrow,.pick{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 4px;min-height:52px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;cursor:pointer;appearance:none}
 .lrow span,.pick span{font-size:14px;color:var(--mute);white-space:nowrap}
+.trow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line)}
+.tnm{min-width:0}.tnm b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tnm span{font-size:13px;color:var(--mute)}
+.tctl{display:flex;align-items:center;gap:4px;flex:none}.tn{min-width:38px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
+.tb{appearance:none;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;font-size:17px;width:34px;height:34px;border-radius:9px;cursor:pointer;padding:0}.tb:disabled{opacity:.35}.tb.x{color:var(--acc)}
+.tico{flex:none;width:44px;height:44px;border-radius:12px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px}
+.code{font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em}
 .grp{font-size:13px;color:var(--mute);font-weight:600;margin:14px 4px 2px}
 .pick.in{opacity:.55}
 /* 底部 */
@@ -240,7 +246,7 @@ const DEF=[['squat','槓鈴深蹲','腿','槓鈴',5,8],['bench','槓鈴臥推','
 ['dbohp','啞鈴肩推','肩','啞鈴',8,12],['machinepress','機械肩推','肩','機械',8,12],['lateral','側平舉','肩','啞鈴',12,15],['cablelateral','繩索側平舉','肩','機械',12,15],['reversefly','反向飛鳥','肩','啞鈴',12,15],['reversepec','反向蝴蝶機','肩','機械',12,15],['facepull','臉拉','肩','機械',12,15],['uprightrow','直立划船','肩','槓鈴',10,12],
 ['bbcurl','槓鈴彎舉','手臂','槓鈴',8,12],['dbcurl','啞鈴彎舉','手臂','啞鈴',8,12],['hammer','錘式彎舉','手臂','啞鈴',8,12],['cablecurl','繩索彎舉','手臂','機械',10,15],['preacher','牧師椅彎舉','手臂','槓鈴',8,12],['pushdown','滑輪三頭肌下壓','手臂','機械',10,15],['ohext','繩索過頭三頭伸展','手臂','機械',10,15],['skull','仰臥三頭伸展','手臂','槓鈴',8,12],['closegrip','窄握臥推','手臂','槓鈴',6,10],
 ['legraise','懸垂舉腿','核心','自體重',10,15],['cablecrunch','跪姿繩索捲腹','核心','機械',10,15],['crunch','捲腹','核心','自體重',12,20],['abwheel','健腹輪','核心','其他',8,12]].map(([id,name,part,equip,repMin,repMax,kind])=>({id,name,part,equip,repMin,repMax,kind:kind||'w',note:''}));
-const DEFVER=4,APPVER='2026.11.30-1';
+const DEFVER=4,APPVER='2026.11.30-2';
 /* 內建動作改名：只改還是舊預設名稱的（使用者自己改過的名字不動） */
 const RENAMED={chestpress:'機械胸推',pulldown:'滑輪下拉',cablerow:'坐姿划船',machinerow:'機械划船',pushdown:'三頭下壓'};
 /* 舊 id 對應到內建動作（例如匯入時建立的自訂動作後來改為內建） */
@@ -248,7 +254,7 @@ const ALIAS={'imp-inclinepress':'inclinepress'};
 const isA=id=>exById(id)?.kind==='assist';
 
 /* ---------- 狀態 ---------- */
-const S={settings:{unit:'kg',rest:90,theme:'auto',incKg:2.5,incLb:5,lastExport:0},exercises:[],workouts:[],months:new Set(),draft:null,editing:null,
+const S={settings:{unit:'kg',rest:90,theme:'auto',incKg:2.5,incLb:5,lastExport:0},exercises:[],workouts:[],templates:[],months:new Set(),draft:null,editing:null,
   tab:'train',rest:new Set(),restDemo:new Set(),cal:{hist:null,train:null},tSel:null,prog:{ex:null,range:'3m',metric:'e1rm',sel:null},stats:{range:'3m',wm:'n'},libQ:'',ready:false,loadErr:null};
 let EXM=null;
 const exById=id=>{if(!EXM){EXM=new Map();S.exercises.forEach(e=>EXM.set(e.id,e))}return EXM.get(id)};
@@ -322,7 +328,41 @@ async function fireConnect(){const be=backend;if(!be||be.kind!=='fire'||fireBusy
     const before=stab(be.local()),o=await be.server();S.srvOK=true;fireAt=Date.now();
     if(stab(o)!==before){if($('#sheet').hidden&&!S.editing){hydrate(o);postLoad();render()}}
     syncUI();if(!S.upAsked){S.upAsked=true;offerUpload()}
-  }catch(e){console.warn('connect',e)}finally{fireBusy=false;syncUI()}}
+    checkAdmin();
+  }catch(e){console.warn('connect',e);if(e&&e.code==='permission-denied'){S.needInvite=true;S.inviteEmail=be.email;S.ready=false;render()}}finally{fireBusy=false;syncUI()}}
+/* ---------- 邀請碼 ---------- */
+const CODECH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const genCode=()=>{const a=new Uint32Array(8);crypto.getRandomValues(a);return [...a].map(x=>CODECH[x%CODECH.length]).join('')};
+const normCode=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const fmtCode=c=>c.slice(0,4)+'-'+c.slice(4);
+async function inviteOK(code){const {db,fs}=FBX,d=await timeout(fs.getDocFromServer(fs.doc(db,'invites',code)),12000);return d.exists()&&!d.data().usedBy}
+async function redeem(user,code){const {db,fs}=FBX,b=fs.writeBatch(db),t=Date.now();
+  b.update(fs.doc(db,'invites',code),{usedBy:user.uid,usedEmail:user.email||'',usedAt:t});
+  b.set(fs.doc(db,'members',user.uid),{code,email:user.email||'',at:t});await timeout(b.commit(),15000)}
+const invErr=x=>{const c=x&&x.code||'';return c==='app/bad-invite'?'邀請碼無效或已經被使用，請跟給你邀請碼的人確認':c==='app/short-code'?'邀請碼是 8 個英文字母或數字':c.includes('email-already-in-use')?'這個 Email 已經註冊過了，請回到登入畫面直接登入':c.includes('weak-password')?'密碼至少要 6 個字元':c.includes('invalid-email')?'Email 格式不正確':c.includes('permission-denied')?'目前還不能用邀請碼註冊（管理者還沒更新資料庫規則）':c==='timeout'||c.includes('network')||c.includes('unavailable')?'網路連線失敗，請確認有連上網路':'發生錯誤（'+(c||'未知')+'），請稍後再試'};
+async function checkAdmin(){const be=backend;if(!be||be.kind!=='fire'||!be.live)return;
+  try{const {db,fs}=FBX,snap=await timeout(fs.getDocsFromServer(fs.collection(db,'invites')),12000);S.invites=[];snap.forEach(d=>S.invites.push({id:d.id,...d.data()}));S.isAdmin=true}
+  catch(e){if(e&&e.code==='permission-denied')S.isAdmin=false;else return}
+  try{localStorage.setItem(MP+'admin:'+be.uid,S.isAdmin?'1':'')}catch(e){}
+  if(S.tab==='more'&&$('#sheet').hidden)render()}
+function invOpen(){
+  const sortI=()=>S.invites.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const draw=(err)=>{const un=sortI().filter(i=>!i.usedBy),used=S.invites.filter(i=>i.usedBy);
+    openSheet(`<div class="row between"><h2>邀請碼</h2><button class="icon" data-act="close" aria-label="關閉">×</button></div>
+    <p class="mute small">產生一組邀請碼傳給朋友，他打開 FitLog 按「用邀請碼註冊」就能自己建立帳號。每組碼只能用一次，每個人的紀錄各自分開。</p>
+    ${err?`<p class="small" style="color:var(--acc)">${esc(err)}</p>`:''}
+    <button class="btn primary" data-act="invNew">＋ 產生新的邀請碼</button>
+    <div class="grp">還沒使用（${un.length}）</div>${un.map(i=>`<div class="trow"><div class="tnm"><b class="code">${fmtCode(i.id)}</b><span>${i.createdAt?ymd(i.createdAt)+' 產生':''}</span></div><div class="tctl"><button class="btn small" data-act="invShare" data-id="${esc(i.id)}">分享</button><button class="tb x" data-act="invDel" data-id="${esc(i.id)}" aria-label="刪除">×</button></div></div>`).join('')||'<p class="mute small">沒有</p>'}
+    <div class="grp">已經使用（${used.length}）</div>${used.map(i=>`<div class="trow"><div class="tnm"><b class="code">${fmtCode(i.id)}</b><span>${esc(i.usedEmail||'')}${i.usedAt?' · '+ymd(i.usedAt):''}</span></div></div>`).join('')||'<p class="mute small">沒有</p>'}`,
+    {async invNew(d,b){b.disabled=true;const id=genCode(),v={createdAt:Date.now(),usedBy:null,usedEmail:null,usedAt:null};
+       try{const {db,fs}=FBX;await timeout(fs.setDoc(fs.doc(db,'invites',id),v),12000);S.invites.push({id,...v});draw();share(id)}catch(e){draw(invErr(e))}},
+     invShare(d){share(d.id)},
+     invDel(d){confirmBox('刪除邀請碼',`${fmtCode(d.id)} 刪除後就不能再用來註冊。`,'刪除',async()=>{try{const {db,fs}=FBX;await timeout(fs.deleteDoc(fs.doc(db,'invites',d.id)),12000);S.invites=S.invites.filter(i=>i.id!==d.id);draw()}catch(e){draw(invErr(e))}})}})};
+  const share=async id=>{const url=location.origin+location.pathname,text=`我在用 FitLog 記錄健身，邀請你一起用！\n1. 用 iPhone 的 Safari 打開：${url}\n2. 點「用邀請碼註冊」\n3. 輸入邀請碼：${fmtCode(id)}\n（註冊後可以按「分享 → 加入主畫面」，就像 App 一樣使用）`;
+    try{if(navigator.share){await navigator.share({text});return}}catch(e){if(e&&e.name==='AbortError')return}
+    try{await navigator.clipboard.writeText(text);toast('已複製邀請訊息，可以直接貼給朋友')}catch(e){toast('邀請碼：'+fmtCode(id))}};
+  openSheet(`<h2>邀請碼</h2><p class="mute">讀取中…</p>`);
+  timeout(checkAdmin(),13000).then(()=>draw(navigator.onLine?null:'目前離線，連上網路才能產生或刪除邀請碼')).catch(()=>draw('讀取失敗，請確認網路'))}
 window.addEventListener('online',()=>{if(backend&&backend.kind==='fire')fireConnect()});
 setInterval(()=>{if(backend&&backend.kind==='fire'&&S.ready&&!S.srvOK&&navigator.onLine)fireConnect()},20000);
 const fbErr=e=>{const c=e&&e.code||'';return c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')||c.includes('invalid-email')?'Email 或密碼不正確':c.includes('too-many-requests')?'嘗試太多次了，請過幾分鐘再試':c.includes('network')?'網路連線失敗，請確認有連上網路':c.includes('missing-password')?'請輸入密碼':'登入失敗（'+(c||'未知錯誤')+'）'};
@@ -334,6 +374,7 @@ async function pump(k){const s=Q[k];s.busy=true;pend++;syncUI();
   s.busy=false;pend--;syncUI()}
 function syncUI(){const el=$('#sync');if(!el)return;let c='',t='';
   if(S.needLogin){c='warn';t='尚未登入'}
+  else if(S.needInvite){c='warn';t='帳號尚未啟用'}
   else if(!S.ready){c=S.loadErr?'err':'pend';t=S.loadErr?'讀取失敗':'載入中'}
   else if(backend.kind==='fire'&&backend.waiting){c='pend';t=!navigator.onLine||!backend.live||!S.srvOK?'離線中，連線後同步':'同步中…'}
   else if(pend){c='pend';t='儲存中…'}
@@ -361,8 +402,11 @@ function hydrate(o){
   sortW();
   S.draft=(o.draft&&o.draft.w&&o.draft.w.start)?o.draft.w:null;if(S.draft&&Array.isArray(S.draft.items))S.draft.items.forEach(it=>{if(it&&ALIAS[it.ex])it.ex=ALIAS[it.ex]});
   const okD=k=>typeof k==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(k);
+  S.templates=(o.templates&&Array.isArray(o.templates.list)?o.templates.list:[]).map(normT).filter(Boolean);
   S.rest=new Set((o.rest&&Array.isArray(o.rest.list)?o.rest.list:[]).filter(okD));S.restDemo=new Set((o.rest&&Array.isArray(o.rest.demo)?o.rest.demo:[]).filter(okD));
 }
+function normT(t){if(!t||!t.id||!Array.isArray(t.items))return null;
+  return {id:String(t.id),name:String(t.name||'未命名範本').slice(0,30),items:t.items.filter(i=>i&&i.ex).map(i=>({ex:ALIAS[i.ex]||String(i.ex),n:Math.min(10,Math.max(1,parseInt(i.n)||3))}))}}
 function normEx(e){if(!e||!e.id||!e.name||ALIAS[e.id])return null;const mn=Math.max(1,parseInt(e.repMin)||8);return {id:String(e.id),name:String(e.name),part:PARTS.includes(e.part)?e.part:'其他',equip:EQUIP.includes(e.equip)?e.equip:'其他',repMin:mn,repMax:Math.max(mn,parseInt(e.repMax)||mn),kind:e.kind==='assist'?'assist':'w',note:String(e.note||'').slice(0,500)}}
 function normW(w){if(!w||typeof w!=='object')return null;const start=+w.start;if(!start)return null;
   return {id:String(w.id||uid()),start,dur:(w.dur==null||w.dur==='')?null:(+w.dur||null),note:String(w.note||''),
@@ -527,7 +571,8 @@ document.addEventListener('click',e=>{const h=e.target.closest('.fig');if(!h||!h
 function render(){
   ro.disconnect();Object.keys(CH).forEach(k=>delete CH[k]);
   const v=$('#view');
-  if(S.needLogin){v.innerHTML=loginHTML();syncUI();return}
+  if(S.needLogin){v.innerHTML=S.signup?signupHTML():loginHTML();syncUI();return}
+  if(S.needInvite){v.innerHTML=inviteHTML();syncUI();return}
   if(!S.ready){v.innerHTML=S.loadErr&&(S.loadErr.code==='fbload'||S.loadErr.code==='offline1')?`<div class="card empty"><h2>連不上雲端服務</h2><p class="mute">第一次登入需要網路。請確認手機有連上網路後再試一次。</p><button class="btn primary mt" data-act="retry">重新載入</button></div>`:S.loadErr?`<div class="card empty"><h2>暫時讀不到資料</h2><p class="mute">網路可能不穩，稍後再試一次。資料不會因此遺失。</p><button class="btn primary mt" data-act="retry">重新載入</button></div>`:`<div class="empty mute">載入中…</div>`;syncUI();return}
   v.innerHTML=({train:vTrain,hist:vHist,prog:vProg,stats:vStats,more:vMore}[S.tab])();
   document.querySelectorAll('.tab').forEach(b=>{b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false');const ld=b.querySelector('.ld');
@@ -537,12 +582,25 @@ function render(){
 }
 
 /* 登入頁 */
-function loginHTML(){return `<h1 class="h1">登入 FitLog</h1><section class="card"><p class="mute small" style="margin-top:0">用你在 Firebase 建立的 Email 和密碼登入。登入後，訓練紀錄會自動存到雲端，換手機登入也看得到。</p>
+function loginHTML(){return `<h1 class="h1">登入 FitLog</h1><section class="card"><p class="mute small" style="margin-top:0">用你的 Email 和密碼登入。登入後，訓練紀錄會自動存到雲端，換手機登入也看得到。</p>
   <form id="loginForm"><label class="fld"><span>Email</span><input id="lgE" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" required></label>
   <label class="fld"><span>密碼</span><input id="lgP" type="password" autocomplete="current-password" required></label>
   <p id="lgMsg" class="small" style="color:var(--acc);min-height:1.5em;margin:4px 0"></p>
   <button class="btn primary big" type="submit" id="lgBtn">登入</button></form>
-  <button class="btn link" data-act="forgot">忘記密碼</button></section>`}
+  <button class="btn link" data-act="forgot">忘記密碼</button></section>
+  <section class="card"><h3 style="margin-top:0">還沒有帳號？</h3><p class="mute small">有朋友給你的邀請碼，就可以自己註冊。</p><button class="btn" data-act="toSignup">用邀請碼註冊</button></section>`}
+function signupHTML(){return `<h1 class="h1">註冊 FitLog</h1><section class="card"><p class="mute small" style="margin-top:0">輸入邀請碼，再設定你自己的 Email 和密碼。之後就用這組 Email 和密碼登入，紀錄只有你自己看得到。</p>
+  <form id="signupForm"><label class="fld"><span>邀請碼</span><input id="suC" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="例如：K7P2-Q9XM" required></label>
+  <label class="fld"><span>Email</span><input id="suE" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" required></label>
+  <label class="fld"><span>密碼（至少 6 個字元）</span><input id="suP" type="password" autocomplete="new-password" minlength="6" required></label>
+  <p id="suMsg" class="small" style="color:var(--acc);min-height:1.5em;margin:4px 0"></p>
+  <button class="btn primary big" type="submit" id="suBtn">註冊</button></form>
+  <button class="btn link" data-act="toLogin">已經有帳號了？回到登入</button></section>`}
+function inviteHTML(){return `<h1 class="h1">啟用帳號</h1><section class="card"><p class="mute small" style="margin-top:0">這個帳號（${esc(S.inviteEmail||'')}）還沒有啟用。請輸入管理者給你的邀請碼，啟用後就能開始記錄。</p>
+  <form id="actForm"><label class="fld"><span>邀請碼</span><input id="acC" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="例如：K7P2-Q9XM" required></label>
+  <p id="acMsg" class="small" style="color:var(--acc);min-height:1.5em;margin:4px 0"></p>
+  <button class="btn primary big" type="submit" id="acBtn">啟用</button></form>
+  <button class="btn link" data-act="logout2">登出，換別的帳號</button></section>`}
 
 /* 訓練頁 */
 function vTrain(){return cur()?vEditor():vHome()}
@@ -694,12 +752,57 @@ function vMore(){
   const where=backend.kind==='fire'?`你的 FitLog 雲端帳號（${esc(backend.email)}），換手機登入就能看到`:backend.kind==='cloud'?'你的 Claude 帳號雲端（只有你看得到，換手機登入同一個帳號也看得到）':backend.kind==='local'?'這支手機的瀏覽器裡':'目前無法儲存，關掉頁面資料就會消失';
   h+=`<section class="card"><h3>資料備份</h3><p class="mute small">資料儲存在：${where}。</p><p class="mute small">${st.lastExport?`上次匯出：${ymd(st.lastExport)}`:'還沒有匯出過備份'} · 共 ${S.workouts.length} 次訓練</p>
   <div class="row gap mt"><button class="btn" data-act="expJson">匯出備份（JSON）</button><button class="btn" data-act="expCsv">匯出 CSV</button><button class="btn" data-act="imp">匯入備份</button></div>
-  <p class="mute small">CSV 可以用 Excel 開啟做進一步分析；JSON 備份可以再匯入回這個 App。</p>${backend.kind==='fire'?'<h3 class="mt">帳號</h3><p class="mute small">'+esc(backend.email)+'</p><button class="btn" data-act="logout">登出</button>':''}
+  <p class="mute small">CSV 可以用 Excel 開啟做進一步分析；JSON 備份可以再匯入回這個 App。</p>${backend.kind==='fire'?'<h3 class="mt">帳號</h3><p class="mute small">'+esc(backend.email)+(S.isAdmin?'（管理者）':'')+'</p><div class="row gap">'+(S.isAdmin?'<button class="btn" data-act="invOpen">邀請碼</button>':'')+'<button class="btn" data-act="logout">登出</button></div>':''}
   <h3 class="mt">示範資料</h3><p class="mute small">放入過去一個月（約 15 次）的範例訓練，先看看紀錄、進度、統計的樣子，之後可以一鍵清除。</p>${hasDemo()?'<button class="btn" data-act="demoClear">清除示範資料</button>':'<button class="btn" data-act="demo">載入一個月示範資料</button>'}</section>`;
-  h+=`<section class="card" style="padding:0"><button class="lrow" style="padding:16px 14px;border:0" data-act="libOpen"><b style="font-size:18px">動作庫</b><span>${S.exercises.length} 個動作　›</span></button></section>`;
+  h+=`<section class="card" style="padding:0"><button class="lrow" style="padding:16px 14px;border:0;border-bottom:1px solid var(--line)" data-act="tplManage"><b style="font-size:18px">訓練範本</b><span>${S.templates.length} 個範本　›</span></button><button class="lrow" style="padding:16px 14px;border:0" data-act="libOpen"><b style="font-size:18px">動作庫</b><span>${S.exercises.length} 個動作　›</span></button></section>`;
   h+=`<p class="mute small" style="text-align:center;margin-top:16px">FitLog 版本 ${APPVER}</p>`;
   return h;
 }
+/* ---------- 訓練範本 ---------- */
+function saveTemplates(){put('templates',{list:S.templates})}
+function tplFromItems(items){const m=new Map();items.forEach(it=>{const n=(m.get(it.ex)||0)+(it.sets?it.sets.length:1);m.set(it.ex,n)});return [...m].map(([ex,n])=>({ex,n:Math.min(10,Math.max(1,n))}))}
+const tParts=t=>[...new Set(t.items.map(i=>exById(i.ex)?.part).filter(Boolean))].join('、')||'沒有動作';
+function startTpl(id){const t=S.templates.find(x=>x.id===id);if(!t)return;if(S.editing){toast('請先完成目前的編輯');return}
+  S.draft={id:uid(),start:Date.now(),items:[],note:''};
+  t.items.forEach(it=>{if(!exById(it.ex))return;addEx(it.ex);const x=S.draft.items[S.draft.items.length-1];
+    while(x.sets.length>it.n){const i=x.sets.findIndex(s=>s.warm);i>=0?x.sets.splice(i,1):x.sets.pop()}
+    while(x.sets.length<it.n){const l=x.sets[x.sets.length-1];x.sets.push(l?{w:l.w,u:l.u,r:l.r,warm:false,done:false}:{w:'',u:U(),r:'',warm:false,done:false})}});
+  saveDraftNow();closeSheet();S.tab='train';render();scrollTo(0,0);toast(`已套用範本「${t.name}」`)}
+function tplRows(act){return S.templates.map(t=>`<button class="hrow" data-act="${act}" data-id="${esc(t.id)}"><div class="tico">${esc((t.name||'？').slice(0,1))}</div><div><div class="names">${esc(t.name)}</div><div class="meta">${esc(tParts(t))} · ${t.items.length} 個動作 · ${t.items.reduce((a,i)=>a+i.n,0)} 組</div></div></button>`).join('')}
+function tplStartSheet(){if(!S.templates.length){toast('還沒有範本');return}
+  openSheet(`<div class="row between"><h2>從範本開始</h2><button class="icon" data-act="close" aria-label="關閉">×</button></div><p class="mute small">重量和次數會帶入每個動作「上一次」的紀錄，也會附上加重提示。</p>${tplRows('useTpl')}
+  <button class="btn link" data-act="tplManage">管理範本</button>`,{useTpl(d){startTpl(d.id)},tplManage(){tplManage()}})}
+function tplManage(){
+  openSheet(`<div class="row between"><h2>訓練範本</h2><button class="icon" data-act="close" aria-label="關閉">×</button></div>
+  <p class="mute small">把常做的菜單存起來，開始訓練時選「從範本開始」就會自動排好動作和組數。也可以在「紀錄」打開某次訓練，按「存成範本」。</p>
+  ${S.templates.length?tplRows('tEdit'):'<p class="mute">還沒有範本。</p>'}<button class="btn mt" data-act="tNew">＋ 新增範本</button>`,
+  {tEdit(d){tplEdit(S.templates.find(t=>t.id===d.id))},tNew(){tplEdit(null)}})}
+function tplEdit(src,then){
+  const T=src?JSON.parse(JSON.stringify(src)):{id:uid(),name:'',items:[]},isNew=!src||!S.templates.some(x=>x.id===T.id);
+  const back=()=>then?then():tplManage();
+  const draw=()=>{const y=$('#scard')?$('#scard').scrollTop:0;openSheet(`<div class="row between"><h2>${isNew?'新增範本':'編輯範本'}</h2><button class="icon" data-act="close" aria-label="關閉">×</button></div>
+    <label class="fld"><span>範本名稱</span><input id="tName" value="${esc(T.name)}" placeholder="例如：推日、背＋二頭" maxlength="30" autocomplete="off"></label>
+    <div class="grp">動作（${T.items.length}）</div>
+    ${T.items.map((it,i)=>{const ex=exById(it.ex);return `<div class="trow"><div class="tnm"><b>${esc(ex?ex.name:'已刪除的動作')}</b><span>${esc(ex?ex.part:'')}</span></div>
+      <div class="tctl"><button class="tb" data-act="tMinus" data-i="${i}" aria-label="少一組"${it.n>1?'':' disabled'}>−</button><span class="tn">${it.n} 組</span><button class="tb" data-act="tPlus" data-i="${i}" aria-label="多一組"${it.n<10?'':' disabled'}>＋</button><button class="tb" data-act="tUp" data-i="${i}" aria-label="往上移"${i?'':' disabled'}>↑</button><button class="tb x" data-act="tDel" data-i="${i}" aria-label="移除">×</button></div></div>`}).join('')||'<p class="mute small">還沒有動作，按下面的按鈕加入。</p>'}
+    <button class="btn small mt" data-act="tAdd">＋ 加入動作</button>
+    <p class="mute small">開始訓練時，重量和次數會自動帶入每個動作「上一次」的紀錄。</p>
+    <div class="row gap mt"><button class="btn primary" data-act="tSave">儲存範本</button><button class="btn" data-act="tBack">${then?'返回':'取消'}</button>${isNew?'':'<button class="btn danger" data-act="tRm">刪除</button>'}</div>`,
+    {tMinus(d){T.items[+d.i].n--;draw()},tPlus(d){T.items[+d.i].n++;draw()},
+     tUp(d){const i=+d.i;[T.items[i-1],T.items[i]]=[T.items[i],T.items[i-1]];draw()},
+     tDel(d){T.items.splice(+d.i,1);draw()},tAdd(){tplPicker(T,draw)},tBack(){back()},
+     tSave(){T.name=T.name.trim();if(!T.name){toast('請輸入範本名稱');$('#tName').focus();return}if(!T.items.length){toast('請至少加入一個動作');return}
+       const i=S.templates.findIndex(x=>x.id===T.id);if(i>=0)S.templates[i]=T;else S.templates.push(T);saveTemplates();toast(`已儲存範本「${T.name}」`);then?then():tplManage()},
+     tRm(){confirmBox('刪除範本',`範本「${T.name}」會被刪除，過去的訓練紀錄不受影響。`,'刪除',()=>{S.templates=S.templates.filter(x=>x.id!==T.id);saveTemplates();toast('已刪除範本');tplManage()})}},
+    el=>{if(el.id==='tName')T.name=el.value});requestAnimationFrame(()=>{const c=$('#scard');if(c)c.scrollTop=y})};
+  draw()}
+function tplPicker(T,back){const P={q:'',part:''};const inT=new Set(T.items.map(i=>i.ex));
+  const list=()=>{const q=P.q.trim().toLowerCase(),l=S.exercises.filter(e=>(!q||e.name.toLowerCase().includes(q))&&(!P.part||e.part===P.part));
+    return PARTS.map(p=>{const g=l.filter(e=>e.part===p);return g.length?`<div class="grp">${p}</div>`+g.map(e=>`<button class="pick${inT.has(e.id)?' in':''}" data-act="tpAdd" data-id="${esc(e.id)}"><b>${esc(e.name)}</b><span>${inT.has(e.id)?'已加入 · ':''}${esc(e.equip)}</span></button>`).join(''):''}).join('')||'<p class="mute">找不到這個動作。</p>'};
+  const partChips=()=>chips('tpPart',[['','全部'],...PARTS.map(p=>[p,p])],P.part);
+  openSheet(`<div class="row between"><h2>加入動作到範本</h2><button class="icon" data-act="tpBack" aria-label="返回">×</button></div><input class="search" id="tpq" placeholder="搜尋動作" aria-label="搜尋動作" autocomplete="off"><div id="tpchips">${partChips()}</div><div id="tplist">${list()}</div>`,
+  {tpAdd(d){T.items.push({ex:d.id,n:3});back()},tpBack(){back()},tpPart(d){P.part=d.v;$('#tpchips').innerHTML=partChips();$('#tplist').innerHTML=list()}},
+  el=>{if(el.id==='tpq'){P.q=el.value;$('#tplist').innerHTML=list()}})}
 function openLib(){
   const back=()=>openLib();
   openSheet(`<div class="row between"><h2>動作庫</h2><button class="icon" data-act="close" aria-label="關閉">×</button></div>
@@ -779,8 +882,9 @@ function histSheet(id){
   openSheet(`<div class="row between"><h2>${md(w.start)}（${wd(w.start)}）的訓練</h2><button class="icon" data-act="close" aria-label="關閉">×</button></div>
   <div class="figs">${fg('時長',w.dur>0?`${nf(w.dur,0)}<small>分</small>`:'—',w.dur>0?'':'未記錄')}${fg('正式組數',`${wSetCount(w)}<small>組</small>`)}${fg('訓練量',volFig(wVol(w)))}</div>
   <p class="mute small">${ymd(w.start)} ${hm(w.start)} 開始${w.note?' · '+esc(w.note):''}</p><section class="card">${body}</section>
-  <div class="row gap"><button class="btn primary" data-act="hEdit">編輯</button><button class="btn danger" data-act="hDel">刪除</button></div>`,
-  {hEdit(){if(S.editing){toast('請先完成目前的編輯');return}const c=JSON.parse(JSON.stringify(w));c.items.forEach(it=>it.sets.forEach(s=>s.done=true));c.origStart=w.start;S.editing=c;closeSheet();S.tab='train';render();scrollTo(0,0)},
+  <div class="row gap"><button class="btn primary" data-act="hEdit">編輯</button><button class="btn" data-act="hTpl">存成範本</button><button class="btn danger" data-act="hDel">刪除</button></div>`,
+  {hTpl(){tplEdit({id:uid(),name:'',items:tplFromItems(w.items)},()=>histSheet(id))},
+   hEdit(){if(S.editing){toast('請先完成目前的編輯');return}const c=JSON.parse(JSON.stringify(w));c.items.forEach(it=>it.sets.forEach(s=>s.done=true));c.origStart=w.start;S.editing=c;closeSheet();S.tab='train';render();scrollTo(0,0)},
    hDel(){confirmBox('刪除這次訓練',`${md(w.start)} 的訓練會被永久刪除，無法復原。`,'刪除',()=>{S.workouts=S.workouts.filter(x=>x.id!==id);saveMonths([mkey(w.start)]);render();toast('已刪除')})}});
 }
 async function saveFile(name,text){
@@ -826,8 +930,9 @@ const A={
   start(){const today=ymd(Date.now());if(S.rest.has(today)&&!dayMap().has(today)){toast('今天是休息日，請先取消休息');return}
     openSheet(`<div class="row between"><h2>開始訓練</h2><button class="icon" data-act="close" aria-label="關閉">×</button></div><p class="mute small" style="margin:0">這次要怎麼開始？</p>
     <button class="choice" data-act="sCustom"><b>自訂訓練</b><span>從空白開始，自己挑要做的動作</span></button>
+    <button class="choice" data-act="sTpl"${S.templates.length?'':' disabled'}><b>從範本開始</b><span>${S.templates.length?`用存好的菜單（${S.templates.length} 個範本），重量會帶入上一次的紀錄`:'還沒有範本。可以在「紀錄」打開某次訓練按「存成範本」，或到「設定」新增'}</span></button>
     <button class="choice" data-act="sLoad"${S.workouts.length?'':' disabled'}><b>載入過往紀錄</b><span>${S.workouts.length?'沿用以前做過的訓練菜單，重量會帶入每個動作最近一次的紀錄':'還沒有過往紀錄可以載入'}</span></button>`,
-    {sCustom(){closeSheet();S.draft={id:uid(),start:Date.now(),items:[],note:''};saveDraftNow();render();scrollTo(0,0);openPicker()},sLoad(){A.startFrom()}})},
+    {sCustom(){closeSheet();S.draft={id:uid(),start:Date.now(),items:[],note:''};saveDraftNow();render();scrollTo(0,0);openPicker()},sLoad(){A.startFrom()},sTpl(){tplStartSheet()}})},
   manual(dd){const now=new Date();now.setMinutes(0,0,0);const day=dd&&dd.v?dd.v:ymd(Date.now()-DAY);
     openSheet(`<h2>補登過去的訓練</h2><div class="grid2"><label class="fld"><span>日期</span><input type="date" id="mD" value="${day}" max="${ymd(Date.now())}"></label><label class="fld"><span>開始時間</span><input type="time" id="mT" value="${hm(now.getTime())}"></label></div><label class="fld"><span>運動時長（分鐘）</span><input id="mDur" inputmode="numeric" pattern="[0-9]*" value="60"></label><div class="row gap mt"><button class="btn primary" data-act="mGo">下一步：加入動作</button><button class="btn" data-act="close">取消</button></div>`,
     {mGo(){const t=new Date(`${$('#mD').value}T${$('#mT').value||'18:00'}`).getTime();if(!t){toast('請選擇日期');return}
@@ -869,8 +974,10 @@ const A={
       ${ticked&&unt?`<div class="fld"><span>有 ${unt} 組填了次數但沒打勾</span>${seg('fKeep',[['0','不儲存'],['1','也一起儲存']],keep?'1':'0')}</div>`:''}
       <label class="fld"><span>運動時長（分鐘）</span><input id="fDur" inputmode="numeric" pattern="[0-9]*" value="${esc(dur)}"></label><label class="fld"><span>備註（選填）</span><textarea id="fNote" rows="2" placeholder="今天狀況如何？">${esc(note)}</textarea></label>
       ${items.length?'<p class="mute small">沒有填次數的組不會被儲存。</p>':'<p class="mute small">目前沒有可以儲存的組數。</p>'}
-      <div class="row gap mt"><button class="btn primary" data-act="doFinish"${items.length?'':' disabled'}>儲存訓練</button><button class="btn" data-act="close">繼續訓練</button></div>`,
+      <div class="row gap mt"><button class="btn primary" data-act="doFinish"${items.length?'':' disabled'}>儲存訓練</button><button class="btn" data-act="close">繼續訓練</button></div>
+      ${items.length?'<button class="btn link" data-act="fTpl">把這次的菜單存成範本</button>':''}`,
       {fKeep(d){dur=$('#fDur').value;note=$('#fNote').value;keep=d.v==='1';show()},
+       fTpl(){dur=$('#fDur').value;note=$('#fNote').value;tplEdit({id:uid(),name:'',items:tplFromItems(calc())},show)},
        doFinish(){const items=calc();if(!items.length)return;const d=parseInt($('#fDur').value)||dur0;const wk={id:w.id,start:w.start,dur:d,note:$('#fNote').value.trim(),items};
         const prs=newPRs(wk);S.workouts.push(wk);sortW();saveMonths([mkey(wk.start)]);S.draft=null;saveDraftNow();R.end=0;R.doneAt=0;cancelBeep();closeSheet();S.tab='hist';render();scrollTo(0,0);
         toast(prs.length?`已儲存！${prs.length} 個動作破紀錄：${prs.join('、')}`:'已儲存這次訓練')}})};
@@ -888,11 +995,12 @@ const A={
   setRest(d){S.settings.rest=+d.v;saveSettings();render()},
   setTheme(d){S.settings.theme=d.v;saveSettings();applyTheme();render()},
   exNew(){exEditSheet(null,null,S.libQ)},exEdit(d){exEditSheet(d.id)},
-  libOpen(){openLib()},
+  libOpen(){openLib()},invOpen(){invOpen()},toSignup(){S.signup=true;render();scrollTo(0,0)},toLogin(){S.signup=false;render();scrollTo(0,0)},
+  async logout2(){try{await FBX.au.signOut(FBX.auth)}catch(e){}if(backend&&backend.uid)mirClear(backend.uid);location.reload()},tplManage(){tplManage()},
   forgot(){const e=($('#lgE')?.value||'').trim();if(!e){toast('請先在上面輸入你的 Email');return}
     FBX.au.sendPasswordResetEmail(FBX.auth,e).then(()=>toast('已寄出重設密碼的信，請到信箱查看')).catch(x=>toast(fbErr(x)))},
   logout(){const w=backend&&backend.waiting;confirmBox('登出',w?'還有紀錄沒同步到雲端！現在登出，這些紀錄會遺失。建議先連上網路，等上方顯示「已同步到雲端」再登出。':'登出後要重新輸入 Email 和密碼才能看到紀錄。雲端上的資料不會被刪除。','登出',async()=>{try{await fbLoad();await FBX.au.signOut(FBX.auth)}catch(e){toast('登出失敗，請連上網路再試');return}mirClear(backend.uid);location.reload()},false)},
-  async expJson(){const data={app:'liftlog',version:1,exportedAt:new Date().toISOString(),settings:S.settings,exercises:S.exercises,workouts:S.workouts,restDays:[...S.rest].sort()};
+  async expJson(){const data={app:'liftlog',version:1,exportedAt:new Date().toISOString(),settings:S.settings,exercises:S.exercises,workouts:S.workouts,templates:S.templates,restDays:[...S.rest].sort()};
     if(await saveFile(`FitLog備份-${ymd(Date.now())}.json`,JSON.stringify(data,null,1))){markExported();toast('已匯出備份')}},
   async expCsv(){if(!S.workouts.length){toast('還沒有紀錄可以匯出');return}if(await saveFile(`FitLog紀錄-${ymd(Date.now())}.csv`,csvText()))toast('已匯出 CSV')},
   imp(){$('#impFile').value='';$('#impFile').click()},
@@ -903,14 +1011,14 @@ function importData(text){
   let o;try{o=JSON.parse(text)}catch(e){toast('檔案格式不正確');return}
   if(!o||!Array.isArray(o.workouts)){toast('這不是 FitLog 的備份檔');return}
   const rds=(Array.isArray(o.restDays)?o.restDays:[]).filter(k=>typeof k==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(k));
-  const ws=o.workouts.map(normW).filter(Boolean),exs=Array.isArray(o.exercises)?o.exercises.map(normEx).filter(Boolean):[];
-  openSheet(`<h2>匯入備份</h2><p class="mute">檔案內有 ${ws.length} 次訓練、${exs.length} 個動作${rds.length?`、${rds.length} 個休息日`:''}。</p><div style="display:grid;gap:8px" class="mt"><button class="btn primary full" data-act="iMerge">合併到目前的資料</button><button class="btn full danger" data-act="iRep">取代目前全部資料</button><button class="btn full" data-act="close">取消</button></div><p class="mute small">合併：相同的訓練會以檔案內容為準，其他保留。取代：目前的紀錄會全部換成檔案內容。</p>`,
+  const tps=Array.isArray(o.templates)?o.templates.map(normT).filter(Boolean):[];const ws=o.workouts.map(normW).filter(Boolean),exs=Array.isArray(o.exercises)?o.exercises.map(normEx).filter(Boolean):[];
+  openSheet(`<h2>匯入備份</h2><p class="mute">檔案內有 ${ws.length} 次訓練、${exs.length} 個動作${tps.length?`、${tps.length} 個範本`:''}${rds.length?`、${rds.length} 個休息日`:''}。</p><div style="display:grid;gap:8px" class="mt"><button class="btn primary full" data-act="iMerge">合併到目前的資料</button><button class="btn full danger" data-act="iRep">取代目前全部資料</button><button class="btn full" data-act="close">取消</button></div><p class="mute small">合併：相同的訓練會以檔案內容為準，其他保留。取代：目前的紀錄會全部換成檔案內容。</p>`,
   {iMerge(){const m=new Map(S.workouts.map(w=>[w.id,w]));const old=[...S.months];ws.forEach(w=>m.set(w.id,w));S.workouts=[...m.values()];
-     const em=new Map(S.exercises.map(e=>[e.id,e]));exs.forEach(e=>em.set(e.id,e));S.exercises=[...em.values()];rds.forEach(k=>S.rest.add(k));finishImport(old)},
-   iRep(){confirmBox('取代全部資料','目前所有訓練紀錄會被檔案內容取代，無法復原。','取代',()=>{const old=[...S.months];S.workouts=ws;if(exs.length)S.exercises=exs;S.rest=new Set(rds);S.restDemo.clear();
+     const em=new Map(S.exercises.map(e=>[e.id,e]));exs.forEach(e=>em.set(e.id,e));S.exercises=[...em.values()];const tm=new Map(S.templates.map(t=>[t.id,t]));tps.forEach(t=>tm.set(t.id,t));S.templates=[...tm.values()];rds.forEach(k=>S.rest.add(k));finishImport(old)},
+   iRep(){confirmBox('取代全部資料','目前所有訓練紀錄會被檔案內容取代，無法復原。','取代',()=>{const old=[...S.months];S.workouts=ws;if(exs.length)S.exercises=exs;S.templates=tps;S.rest=new Set(rds);S.restDemo.clear();
      if(o.settings&&typeof o.settings==='object'){['unit','rest','theme','incKg','incLb'].forEach(k=>{if(o.settings[k]!=null)S.settings[k]=o.settings[k]});saveSettings();applyTheme()}finishImport(old)})}});
 }
-function finishImport(oldKeys){sortW();saveExercises();saveRest();saveMonths([...oldKeys,...S.workouts.map(w=>mkey(w.start))]);closeSheet();render();toast(`匯入完成，共 ${S.workouts.length} 次訓練`)}
+function finishImport(oldKeys){sortW();saveExercises();saveRest();saveTemplates();saveMonths([...oldKeys,...S.workouts.map(w=>mkey(w.start))]);closeSheet();render();toast(`匯入完成，共 ${S.workouts.length} 次訓練`)}
 
 /* ---------- 事件 ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,d=b.dataset;
@@ -929,7 +1037,21 @@ function onField(el){
     if(f==='rest')document.querySelectorAll('[data-act=setRest]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v==String(S.settings.rest))))}
 }
 document.addEventListener('input',e=>onField(e.target));
-document.addEventListener('submit',async e=>{if(e.target.id!=='loginForm')return;e.preventDefault();
+document.addEventListener('submit',async e=>{
+  if(e.target.id==='signupForm'){e.preventDefault();const em=$('#suE').value.trim(),pw=$('#suP').value,code=normCode($('#suC').value),msg=$('#suMsg'),btn=$('#suBtn');msg.textContent='';
+    if(code.length!==8){msg.textContent=invErr({code:'app/short-code'});return}if(pw.length<6){msg.textContent=invErr({code:'weak-password'});return}
+    btn.disabled=true;btn.textContent='註冊中…';
+    try{if(!await inviteOK(code))throw {code:'app/bad-invite'};
+      const cr=await FBX.au.createUserWithEmailAndPassword(FBX.auth,em,pw);
+      try{await redeem(cr.user,code)}catch(x){try{await FBX.au.deleteUser(cr.user)}catch(_){}throw x&&x.code==='permission-denied'?{code:'app/bad-invite'}:x}
+      const old=lastGet();if(old&&old.uid!==cr.user.uid)mirClear(old.uid);lastSet(cr.user);backend=null;S.signup=false;S.needLogin=false;S.srvOK=false;await init();toast('註冊完成，歡迎使用 FitLog！')}
+    catch(x){console.warn(x);msg.textContent=invErr(x);btn.disabled=false;btn.textContent='註冊'}return}
+  if(e.target.id==='actForm'){e.preventDefault();const code=normCode($('#acC').value),msg=$('#acMsg'),btn=$('#acBtn');msg.textContent='';
+    if(code.length!==8){msg.textContent=invErr({code:'app/short-code'});return}
+    btn.disabled=true;btn.textContent='啟用中…';
+    try{if(!await inviteOK(code))throw {code:'app/bad-invite'};await redeem(FBX.auth.currentUser,code);S.needInvite=false;S.srvOK=false;backend=null;await init();toast('帳號已啟用！')}
+    catch(x){console.warn(x);msg.textContent=invErr(x);btn.disabled=false;btn.textContent='啟用'}return}
+  if(e.target.id!=='loginForm')return;e.preventDefault();
   const em=$('#lgE').value.trim(),pw=$('#lgP').value,msg=$('#lgMsg'),btn=$('#lgBtn');msg.textContent='';btn.disabled=true;btn.textContent='登入中…';
   try{const cr=await FBX.au.signInWithEmailAndPassword(FBX.auth,em,pw);const old=lastGet();if(old&&old.uid!==cr.user.uid)mirClear(old.uid);lastSet(cr.user);backend=null;S.needLogin=false;S.srvOK=false;await init()}
   catch(x){msg.textContent=fbErr(x);btn.disabled=false;btn.textContent='登入'}});
@@ -961,18 +1083,18 @@ async function offerUpload(){
    noUp(){try{localStorage.setItem(LS+'_uploaded','1')}catch(e){}closeSheet()}})}
 function postLoad(){if(S.ready&&S._mig){S._mig=false;saveExercises();saveSettings();if(S._remap){saveMonths([...S._remap]);S._remap=null}}}
 async function init(){
-  S.ready=false;S.loadErr=null;S.needLogin=false;applyTheme();render();if(!ticker)ticker=setInterval(tick,500);
+  S.ready=false;S.loadErr=null;S.needLogin=false;S.needInvite=false;applyTheme();render();if(!ticker)ticker=setInterval(tick,500);
   if(!backend){let be=null;
     if(window.claude&&typeof window.claude.use==='function'){try{be=await makeCloud()}catch(e){}}
     else{const last=lastGet();
       if(last)be=makeFire(last);
       else{try{await fbLoad();const u=await fbUser();if(!u){S.needLogin=true;render();return}lastSet(u);be=makeFire(u)}catch(e){console.warn(e);S.loadErr={code:'fbload'};render();return}}}
     backend=be||makeLocal()||memory}
-  if(backend.kind==='fire'){
+  if(backend.kind==='fire'){try{S.isAdmin=localStorage.getItem(MP+'admin:'+backend.uid)==='1'}catch(e){}
     const loc=backend.local();
     if(Object.keys(loc).length){hydrate(loc);S.ready=true;postLoad();applyTheme();render();fireConnect();return}
     /* 這支手機還沒有副本（第一次登入）：要等雲端資料 */
-    await fireConnect();if(S.needLogin)return;
+    await fireConnect();if(S.needLogin||S.needInvite)return;
     if(!S.srvOK){S.loadErr={code:'offline1'};render();setTimeout(init,5000);return}
     hydrate(backend.local());S.ready=true;postLoad();applyTheme();render();return}
   try{hydrate(await backend.load());S.ready=true}catch(e){console.warn(e);S.loadErr=e}
