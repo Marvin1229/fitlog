@@ -164,6 +164,7 @@ select.big{display:block;width:100%;min-height:48px;border:1px solid var(--line)
 .tb{appearance:none;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;font-size:17px;width:34px;height:34px;border-radius:9px;cursor:pointer;padding:0}.tb:disabled{opacity:.35}.tb.x{color:var(--acc)}
 .tico{flex:none;width:44px;height:44px;border-radius:12px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px}
 .code{font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em}
+.conv{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end}.conv .fld{margin:0}.conv input{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}.conv .eq{font-size:22px;color:var(--mute);padding-bottom:12px}
 .grp{font-size:13px;color:var(--mute);font-weight:600;margin:14px 4px 2px}
 .pick.in{opacity:.55}
 /* 底部 */
@@ -185,6 +186,8 @@ select.big{display:block;width:100%;min-height:48px;border:1px solid var(--line)
 .scard{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:640px;max-height:88vh;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--bg);border-radius:20px 20px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 20px);transform:translateY(100%);transition:transform .22s ease}
 #sheet.on .scard{transform:none}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translate(-50%,calc(-100% - 24px - env(safe-area-inset-top)));opacity:0;visibility:hidden;pointer-events:none;z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;font-weight:600;max-width:calc(100% - 32px);transition:transform .25s ease,opacity .25s ease,visibility 0s linear .25s;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.undo{appearance:none;border:0;background:var(--acc);color:#fff;font:inherit;font-size:15px;font-weight:700;padding:6px 12px;border-radius:9px;cursor:pointer;flex:none}
+#toast.act{display:flex;align-items:center;gap:12px;pointer-events:auto}
 #toast.on{transform:translate(-50%,0);opacity:1;visibility:visible;transition:transform .25s ease,opacity .25s ease}
 @media(prefers-reduced-motion:reduce){.scard,#toast,#restFill{transition:none}}
 .empty{text-align:center;padding:28px 16px}
@@ -246,15 +249,16 @@ const DEF=[['squat','槓鈴深蹲','腿','槓鈴',5,8],['bench','槓鈴臥推','
 ['dbohp','啞鈴肩推','肩','啞鈴',8,12],['machinepress','機械肩推','肩','機械',8,12],['lateral','側平舉','肩','啞鈴',12,15],['cablelateral','繩索側平舉','肩','機械',12,15],['reversefly','反向飛鳥','肩','啞鈴',12,15],['reversepec','反向蝴蝶機','肩','機械',12,15],['facepull','臉拉','肩','機械',12,15],['uprightrow','直立划船','肩','槓鈴',10,12],
 ['bbcurl','槓鈴彎舉','手臂','槓鈴',8,12],['dbcurl','啞鈴彎舉','手臂','啞鈴',8,12],['hammer','錘式彎舉','手臂','啞鈴',8,12],['cablecurl','繩索彎舉','手臂','機械',10,15],['preacher','牧師椅彎舉','手臂','槓鈴',8,12],['pushdown','滑輪三頭肌下壓','手臂','機械',10,15],['ohext','繩索過頭三頭伸展','手臂','機械',10,15],['skull','仰臥三頭伸展','手臂','槓鈴',8,12],['closegrip','窄握臥推','手臂','槓鈴',6,10],
 ['legraise','懸垂舉腿','核心','自體重',10,15],['cablecrunch','跪姿繩索捲腹','核心','機械',10,15],['crunch','捲腹','核心','自體重',12,20],['abwheel','健腹輪','核心','其他',8,12]].map(([id,name,part,equip,repMin,repMax,kind])=>({id,name,part,equip,repMin,repMax,kind:kind||'w',note:''}));
-const DEFVER=4,APPVER='2026.11.30-2';
+const DEFVER=4,APPVER='2026.11.30-3';
 /* 內建動作改名：只改還是舊預設名稱的（使用者自己改過的名字不動） */
 const RENAMED={chestpress:'機械胸推',pulldown:'滑輪下拉',cablerow:'坐姿划船',machinerow:'機械划船',pushdown:'三頭下壓'};
 /* 舊 id 對應到內建動作（例如匯入時建立的自訂動作後來改為內建） */
 const ALIAS={'imp-inclinepress':'inclinepress'};
 const isA=id=>exById(id)?.kind==='assist';
+const vm=id=>exById(id)?.side?2:1; /* 單邊（一手）重量：訓練量 ×2 */
 
 /* ---------- 狀態 ---------- */
-const S={settings:{unit:'kg',rest:90,theme:'auto',incKg:2.5,incLb:5,lastExport:0},exercises:[],workouts:[],templates:[],months:new Set(),draft:null,editing:null,
+const S={settings:{unit:'kg',rest:90,theme:'auto',incKg:2.5,incLb:5,lastExport:0},exercises:[],workouts:[],templates:[],cv:{kg:'',lb:''},months:new Set(),draft:null,editing:null,
   tab:'train',rest:new Set(),restDemo:new Set(),cal:{hist:null,train:null},tSel:null,prog:{ex:null,range:'3m',metric:'e1rm',sel:null},stats:{range:'3m',wm:'n'},libQ:'',ready:false,loadErr:null};
 let EXM=null;
 const exById=id=>{if(!EXM){EXM=new Map();S.exercises.forEach(e=>EXM.set(e.id,e))}return EXM.get(id)};
@@ -407,24 +411,24 @@ function hydrate(o){
 }
 function normT(t){if(!t||!t.id||!Array.isArray(t.items))return null;
   return {id:String(t.id),name:String(t.name||'未命名範本').slice(0,30),items:t.items.filter(i=>i&&i.ex).map(i=>({ex:ALIAS[i.ex]||String(i.ex),n:Math.min(10,Math.max(1,parseInt(i.n)||3))}))}}
-function normEx(e){if(!e||!e.id||!e.name||ALIAS[e.id])return null;const mn=Math.max(1,parseInt(e.repMin)||8);return {id:String(e.id),name:String(e.name),part:PARTS.includes(e.part)?e.part:'其他',equip:EQUIP.includes(e.equip)?e.equip:'其他',repMin:mn,repMax:Math.max(mn,parseInt(e.repMax)||mn),kind:e.kind==='assist'?'assist':'w',note:String(e.note||'').slice(0,500)}}
+function normEx(e){if(!e||!e.id||!e.name||ALIAS[e.id])return null;const mn=Math.max(1,parseInt(e.repMin)||8);return {id:String(e.id),name:String(e.name),part:PARTS.includes(e.part)?e.part:'其他',equip:EQUIP.includes(e.equip)?e.equip:'其他',repMin:mn,repMax:Math.max(mn,parseInt(e.repMax)||mn),kind:e.kind==='assist'?'assist':'w',side:!!e.side,note:String(e.note||'').slice(0,500)}}
 function normW(w){if(!w||typeof w!=='object')return null;const start=+w.start;if(!start)return null;
   return {id:String(w.id||uid()),start,dur:(w.dur==null||w.dur==='')?null:(+w.dur||null),note:String(w.note||''),
     items:(Array.isArray(w.items)?w.items:[]).map(it=>({ex:(x=>ALIAS[x]||x)(String(it&&it.ex)),sets:(Array.isArray(it&&it.sets)?it.sets:[]).map(s=>({w:Math.max(0,+s.w||0),u:s.u==='lb'?'lb':'kg',r:Math.max(0,parseInt(s.r)||0),warm:!!s.warm})).filter(s=>s.r>0)})).filter(it=>it.sets.length)}}
 
 /* ---------- 計算 ---------- */
 const working=sets=>sets.filter(s=>!s.warm&&s.r>0);
-function wVol(w){let v=0;w.items.forEach(it=>{if(isA(it.ex))return;working(it.sets).forEach(s=>v+=toKg(s.w,s.u)*s.r)});return v}
+function wVol(w){let v=0;w.items.forEach(it=>{if(isA(it.ex))return;const m=vm(it.ex);working(it.sets).forEach(s=>v+=toKg(s.w,s.u)*s.r*m)});return v}
 function wSetCount(w){return w.items.reduce((a,it)=>a+working(it.sets).length,0)}
 function lastSession(exId,before,excl){for(const w of S.workouts){if(w.id===excl||w.start>=before)continue;const it=w.items.find(i=>i.ex===exId);if(it&&working(it.sets).length)return {w,sets:w.items.filter(i=>i.ex===exId).flatMap(i=>i.sets)}}return null}
 function bestE1(exId,excl){if(isA(exId))return 0;let b=0;for(const w of S.workouts){if(w.id===excl)continue;w.items.forEach(it=>{if(it.ex===exId)working(it.sets).forEach(s=>b=Math.max(b,e1(toKg(s.w,s.u),s.r)))})}return b}
 function exSessions(exId){
-  const as=isA(exId);
+  const as=isA(exId),m=vm(exId);
   return S.workouts.filter(w=>w.items.some(i=>i.ex===exId)).map(w=>{
     const sets=working(w.items.filter(i=>i.ex===exId).flatMap(i=>i.sets));let best=null,be=-1,maxW=0,vol=0,maxR=0,minA=Infinity;
     for(const s of sets){const kg=toKg(s.w,s.u);maxR=Math.max(maxR,s.r);
       if(as){if(kg<minA-1e-9||(Math.abs(kg-minA)<1e-9&&s.r>best.r)){best=s;minA=kg}continue}
-      const e=e1(kg,s.r);if(e>be||(e===be&&s.r>best.r)){best=s;be=e}maxW=Math.max(maxW,kg);vol+=kg*s.r}
+      const e=e1(kg,s.r);if(e>be||(e===be&&s.r>best.r)){best=s;be=e}maxW=Math.max(maxW,kg);vol+=kg*s.r*m}
     return {w,t:w.start,sets,best,e1:Math.max(0,be),maxW,vol,maxR,minA:as?minA:0,as}}).filter(x=>x.sets.length).sort((a,b)=>a.t-b.t)}
 const wTxt=(w,u,as)=>as?(w>0?`輔助 ${nf(w,2)}${u?' '+u:''}`:'無輔助'):w>0?`${nf(w,2)}${u?' '+u:''}`:'自重';
 function fmtSets(sets,as){const ws=working(sets);if(!ws.length)return '—';const one=ws.every(s=>s.u===ws[0].u)&&ws.some(s=>s.w>0);
@@ -518,7 +522,9 @@ let SC={};
 function openSheet(html,act={},input=null){SC={act,input};$('#scard').innerHTML=html;$('#sheet').hidden=false;document.body.classList.add('lock');$('#scard').scrollTop=0;requestAnimationFrame(()=>requestAnimationFrame(()=>$('#sheet').classList.add('on')))}
 function closeSheet(){$('#sheet').classList.remove('on');$('#sheet').hidden=true;document.body.classList.remove('lock');SC={}}
 function confirmBox(title,msg,ok,fn,danger=true){openSheet(`<h2>${esc(title)}</h2><p class="mute">${esc(msg)}</p><div class="row gap mt"><button class="btn ${danger?'dfill':'primary'}" data-act="ok">${esc(ok)}</button><button class="btn" data-act="close">取消</button></div>`,{ok(){closeSheet();fn()}})}
-let tT=null;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2800)}
+let tT=null;function toastUndo(m,fn){const t=$('#toast');t.innerHTML=`<span>${esc(m)}</span><button class="undo" type="button">復原</button>`;t.classList.add('on','act');clearTimeout(tT);
+  t.querySelector('.undo').onclick=()=>{clearTimeout(tT);t.classList.remove('on','act');fn();setTimeout(()=>toast('已復原'),250)};tT=setTimeout(()=>t.classList.remove('on','act'),7000)}
+function toast(m){const t=$('#toast');t.classList.remove('act');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2800)}
 const chips=(act,list,curv)=>`<div class="chips" role="group">${list.map(([v,l])=>`<button class="chip" data-act="${act}" data-v="${v}" aria-pressed="${v===curv}">${l}</button>`).join('')}</div>`;
 const seg=(act,list,curv)=>`<div class="seg" role="group">${list.map(([v,l])=>`<button data-act="${act}" data-v="${v}" aria-pressed="${String(v)===String(curv)}">${l}</button>`).join('')}</div>`;
 const fg=(label,val,sub='',cls='')=>`<div class="fg"><span>${label}</span><b class="${cls}">${val}</b>${sub?`<em class="${cls}">${sub}</em>`:''}</div>`;
@@ -666,7 +672,7 @@ function vEditor(){
 }
 function exCard(w,it,i){
   const ex=exById(it.ex),last=lastSession(it.ex,w.start,w.id),hint=ex&&last?hintFor(ex,last):null;
-  let h=`<section class="card" id="ex${i}"><div class="ex-top"><div><h3>${esc(ex?ex.name:'已刪除的動作')}</h3><div class="meta">${ex?`${esc(ex.part)} · ${esc(ex.equip)}`:''}</div></div><button class="icon" data-act="exMenu" data-i="${i}" aria-label="動作選項">⋯</button></div>`;
+  let h=`<section class="card" id="ex${i}"><div class="ex-top"><div><h3>${esc(ex?ex.name:'已刪除的動作')}</h3><div class="meta">${ex?`${esc(ex.part)} · ${esc(ex.equip)}${ex.side?' · 單邊重量':''}`:''}</div></div><button class="icon" data-act="exMenu" data-i="${i}" aria-label="動作選項">⋯</button></div>`;
   const as=ex&&ex.kind==='assist';
   if(last)h+=`<div class="last">上次 ${md(last.w.start)}：${esc(fmtSets(last.sets,as))}</div>`;
   if(hint)h+=`<div class="hint ${hint.type}"><span>${esc(hint.text)}</span>${hint.w!=null?`<button class="chip" data-act="applyHint" data-i="${i}" data-w="${hint.w}" data-u="${hint.u}">套用</button>`:''}</div>`;
@@ -735,7 +741,7 @@ function vStats(){
     const v=St.wm==='n'?l.length:l.reduce((s,w)=>s+(w.dur||0),0);bars.push({v,lab:md(a),tip:[`${md(a)} 那週`,St.wm==='n'?`${v} 次訓練`:`${durTxt(v)}`]})}
   CH.wchart={type:'bars',bars,sel:null,label:'每週訓練',ytick:v=>St.wm==='n'?nf(v,0):nf(v,0)};
   h+=`<section class="card"><div class="row between"><h3>每週${St.wm==='n'?'訓練次數':'運動時長（分鐘）'}</h3></div>${seg('sWm',[['n','次數'],['dur','時長']],St.wm)}<div class="fig short" id="wchart"></div>${capped?'<p class="mute small">只顯示最近 52 週。</p>':''}</section>`;
-  const parts={};ws.forEach(w=>w.items.forEach(it=>{const p=exById(it.ex)?.part||'其他';const s=working(it.sets);if(!s.length)return;const o=parts[p]||(parts[p]={sets:0,vol:0});o.sets+=s.length;if(!isA(it.ex))s.forEach(x=>o.vol+=toKg(x.w,x.u)*x.r)}));
+  const parts={};ws.forEach(w=>w.items.forEach(it=>{const p=exById(it.ex)?.part||'其他';const s=working(it.sets);if(!s.length)return;const o=parts[p]||(parts[p]={sets:0,vol:0});o.sets+=s.length;if(!isA(it.ex)){const m=vm(it.ex);s.forEach(x=>o.vol+=toKg(x.w,x.u)*x.r*m)}}));
   const rows=Object.entries(parts).sort((a,b)=>b[1].sets-a[1].sets),mx=Math.max(1,...rows.map(r=>r[1].sets));
   h+=`<section class="card"><h3>各部位訓練量</h3><p class="mute small">以正式組數計算（不含熱身組）。</p>${rows.length?rows.map(([p,o])=>`<div class="pbar"><span>${esc(p)}</span><div class="track"><i style="width:${(o.sets/mx*100).toFixed(1)}%"></i></div><span class="v"><b>${o.sets} 組</b> · ${nf(fromKg(o.vol,u),0)} ${u}</span></div>`).join(''):'<p class="mute">這段時間沒有資料。</p>'}</section>`;
   return h;
@@ -744,7 +750,9 @@ function vStats(){
 /* 設定頁 */
 function vMore(){
   const st=S.settings;
-  let h=`<h1 class="h1">設定</h1><section class="card"><h3>重量單位</h3><p class="mute small">新的一組預設用這個單位，圖表與統計也會換算成這個單位。每一組都還是可以單獨切換。</p>${seg('setUnit',[['kg','公斤 kg'],['lb','磅 lb']],st.unit)}
+  let h=`<h1 class="h1">設定</h1><section class="card"><h3>公斤／磅換算</h3><div class="conv"><label class="fld"><span>公斤 kg</span><input id="cvKg" inputmode="decimal" placeholder="0" value="${esc(S.cv.kg)}" autocomplete="off"></label><span class="eq">=</span><label class="fld"><span>磅 lb</span><input id="cvLb" inputmode="decimal" placeholder="0" value="${esc(S.cv.lb)}" autocomplete="off"></label></div>
+  <p class="mute small" style="margin:0">輸入任一邊，另一邊會自動換算。1 kg ≈ 2.2046 lb，1 lb ≈ 0.4536 kg</p></section>
+  <section class="card"><h3>重量單位</h3><p class="mute small">新的一組預設用這個單位，圖表與統計也會換算成這個單位。每一組都還是可以單獨切換。</p>${seg('setUnit',[['kg','公斤 kg'],['lb','磅 lb']],st.unit)}
   <h3 class="mt">組間休息</h3><p class="mute small">按下一組的「完成」就會開始倒數，時間到會發出提示音（手機靜音時不會響）。</p>${seg('setRest',[[60,'60 秒'],[90,'90 秒'],[120,'2 分'],[180,'3 分']],st.rest)}
   <label class="fld"><span>自訂秒數</span><input data-f="rest" inputmode="numeric" pattern="[0-9]*" value="${st.rest}"></label>
   <h3 class="mt">加重幅度</h3><p class="mute small">每組都做到目標次數上限時，下次建議增加的重量。</p><div class="grid2"><label class="fld"><span>公斤</span><input data-f="incKg" inputmode="decimal" value="${st.incKg}"></label><label class="fld"><span>磅</span><input data-f="incLb" inputmode="decimal" value="${st.incLb}"></label></div>
@@ -793,7 +801,7 @@ function tplEdit(src,then){
      tDel(d){T.items.splice(+d.i,1);draw()},tAdd(){tplPicker(T,draw)},tBack(){back()},
      tSave(){T.name=T.name.trim();if(!T.name){toast('請輸入範本名稱');$('#tName').focus();return}if(!T.items.length){toast('請至少加入一個動作');return}
        const i=S.templates.findIndex(x=>x.id===T.id);if(i>=0)S.templates[i]=T;else S.templates.push(T);saveTemplates();toast(`已儲存範本「${T.name}」`);then?then():tplManage()},
-     tRm(){confirmBox('刪除範本',`範本「${T.name}」會被刪除，過去的訓練紀錄不受影響。`,'刪除',()=>{S.templates=S.templates.filter(x=>x.id!==T.id);saveTemplates();toast('已刪除範本');tplManage()})}},
+     tRm(){confirmBox('刪除範本',`範本「${T.name}」會被刪除，過去的訓練紀錄不受影響。`,'刪除',()=>{const ix=S.templates.findIndex(x=>x.id===T.id),old=S.templates[ix];S.templates=S.templates.filter(x=>x.id!==T.id);saveTemplates();tplManage();toastUndo(`已刪除範本「${T.name}」`,()=>{if(old&&!S.templates.some(x=>x.id===old.id)){S.templates.splice(ix,0,old);saveTemplates()}if(SC.act&&SC.act.tEdit)tplManage()})})}},
     el=>{if(el.id==='tName')T.name=el.value});requestAnimationFrame(()=>{const c=$('#scard');if(c)c.scrollTop=y})};
   draw()}
 function tplPicker(T,back){const P={q:'',part:''};const inT=new Set(T.items.map(i=>i.ex));
@@ -814,7 +822,7 @@ function openLib(){
 function libList(){
   const q=S.libQ.trim().toLowerCase(),l=S.exercises.filter(e=>!q||e.name.toLowerCase().includes(q));
   if(!l.length)return `<p class="mute">找不到「${esc(S.libQ)}」，可以按「新增動作」自己加。</p>`;
-  return PARTS.map(p=>{const g=l.filter(e=>e.part===p);return g.length?`<div class="grp">${p}</div>`+g.map(e=>`<button class="lrow" data-act="exEdit" data-id="${esc(e.id)}"><b>${esc(e.name)}</b><span>${esc(e.equip)} · ${e.repMin}–${e.repMax} 下</span></button>`).join(''):''}).join('');
+  return PARTS.map(p=>{const g=l.filter(e=>e.part===p);return g.length?`<div class="grp">${p}</div>`+g.map(e=>`<button class="lrow" data-act="exEdit" data-id="${esc(e.id)}"><b>${esc(e.name)}</b><span>${esc(e.equip)}${e.side?' · 單邊':''} · ${e.repMin}–${e.repMax} 下</span></button>`).join(''):''}).join('');
 }
 
 /* ---------- 休息計時 ---------- */
@@ -866,14 +874,17 @@ function exEditSheet(id,then,preset=''){
   <label class="fld"><span>目標次數下限</span><input id="eMin" inputmode="numeric" pattern="[0-9]*" value="${ex.repMin}"></label><label class="fld"><span>目標次數上限</span><input id="eMax" inputmode="numeric" pattern="[0-9]*" value="${ex.repMax}"></label></div>
   <p class="mute small">目標次數用來判斷何時加重：每組都做到上限，下次就會提示加重。</p>
   <label class="fld"><span>重量類型</span><select id="eK"><option value="w"${ex.kind!=='assist'?' selected':''}>一般：記錄負重</option><option value="assist"${ex.kind==='assist'?' selected':''}>輔助：記錄器械幫你減輕的重量</option></select></label>
+  <label class="fld"><span>重量怎麼填</span><select id="eS"><option value="0"${ex.side?'':' selected'}>填總重量</option><option value="1"${ex.side?' selected':''}>填單邊（一手）的重量，訓練量自動 ×2</option></select></label>
+  <p class="mute small" style="margin-top:-4px">例如啞鈴肩推兩手各拿 20 lb，選「單邊」就填 20，訓練量會用 40 計算。</p>
   <label class="fld"><span>動作筆記（選填）</span><textarea id="eNote" rows="3" maxlength="500" placeholder="例如：座椅高度 4、握把第 2 格">${esc(ex.note||'')}</textarea></label>
   <div class="row gap mt"><button class="btn primary" data-act="eSave">儲存</button>${id?'<button class="btn danger" data-act="eDel">刪除</button>':''}<button class="btn" data-act="eCancel">取消</button></div>`,
   {eSave(){const name=$('#eN').value.trim();if(!name){toast('請輸入動作名稱');return}
      if(S.exercises.some(e=>e.name===name&&e.id!==id)){toast('已經有同名的動作了');return}
      const mn=Math.max(1,parseInt($('#eMin').value)||1),mx=Math.max(mn,parseInt($('#eMax').value)||mn);
-     const o={id:id||'c'+uid(),name,part:$('#eP').value,equip:$('#eE').value,repMin:mn,repMax:mx,kind:$('#eK').value==='assist'?'assist':'w',note:$('#eNote').value.trim().slice(0,500)};
+     const o={id:id||'c'+uid(),name,part:$('#eP').value,equip:$('#eE').value,repMin:mn,repMax:mx,kind:$('#eK').value==='assist'?'assist':'w',side:$('#eS').value==='1',note:$('#eNote').value.trim().slice(0,500)};
      if(id)S.exercises=S.exercises.map(e=>e.id===id?o:e);else S.exercises.push(o);saveExercises();closeSheet();then?then(o.id):render()},
-   eDel(){confirmBox('刪除動作',used?`這個動作已有 ${used} 次訓練紀錄。刪除後，那些紀錄會顯示為「已刪除的動作」，也不會出現在進度圖裡。`:`確定要刪除「${ex.name}」嗎？`,'刪除',()=>{S.exercises=S.exercises.filter(e=>e.id!==id);saveExercises();render();if(then&&!then.length)then()})},
+   eDel(){confirmBox('刪除動作',used?`這個動作已有 ${used} 次訓練紀錄。刪除後，那些紀錄會顯示為「已刪除的動作」，也不會出現在進度圖裡。`:`確定要刪除「${ex.name}」嗎？`,'刪除',()=>{const ix=S.exercises.findIndex(e=>e.id===id),old=S.exercises[ix];S.exercises=S.exercises.filter(e=>e.id!==id);saveExercises();render();if(then&&!then.length)then();
+     toastUndo(`已刪除「${ex.name}」`,()=>{if(!exById(id)){S.exercises.splice(Math.max(0,ix),0,old);saveExercises()}render();if(SC.act&&SC.act.exEdit)openLib()})})},
    eCancel(){closeSheet();if(then&&!then.length)then()}});
 }
 function histSheet(id){
@@ -885,7 +896,7 @@ function histSheet(id){
   <div class="row gap"><button class="btn primary" data-act="hEdit">編輯</button><button class="btn" data-act="hTpl">存成範本</button><button class="btn danger" data-act="hDel">刪除</button></div>`,
   {hTpl(){tplEdit({id:uid(),name:'',items:tplFromItems(w.items)},()=>histSheet(id))},
    hEdit(){if(S.editing){toast('請先完成目前的編輯');return}const c=JSON.parse(JSON.stringify(w));c.items.forEach(it=>it.sets.forEach(s=>s.done=true));c.origStart=w.start;S.editing=c;closeSheet();S.tab='train';render();scrollTo(0,0)},
-   hDel(){confirmBox('刪除這次訓練',`${md(w.start)} 的訓練會被永久刪除，無法復原。`,'刪除',()=>{S.workouts=S.workouts.filter(x=>x.id!==id);saveMonths([mkey(w.start)]);render();toast('已刪除')})}});
+   hDel(){confirmBox('刪除這次訓練',`${md(w.start)} 的訓練會被永久刪除，無法復原。`,'刪除',()=>{S.workouts=S.workouts.filter(x=>x.id!==id);saveMonths([mkey(w.start)]);render();toastUndo(`已刪除 ${md(w.start)} 的訓練`,()=>{if(!S.workouts.some(x=>x.id===id)){S.workouts.push(w);sortW();saveMonths([mkey(w.start)])}render()})})}});
 }
 async function saveFile(name,text){
   if(DL){try{await DL.save({filename:name,data:text});return true}catch(e){if(e&&e.code==='declined')return false;toast('無法下載：'+(e&&e.message||''));return false}}
@@ -965,7 +976,7 @@ const A={
     openSheet(`<div class="row between"><h2>${esc(ex?ex.name:'已刪除的動作')}${ex&&ex.kind==='assist'?'<span class="tag">輔助</span>':''}</h2><button class="icon" data-act="close" aria-label="關閉">×</button></div>${ex?`<div class="meta">${esc(ex.part)} · ${esc(ex.equip)}</div>`+guideHTML(ex):''}
     <div class="mgrid"><button class="btn" data-act="mUp"${i===0?' disabled':''}>往上移</button><button class="btn" data-act="mDown"${i===w.items.length-1?' disabled':''}>往下移</button>${ex?'<button class="btn wide" data-act="mEdit">編輯動作資料（目標次數、類型、筆記）</button>':''}<button class="btn wide danger" data-act="mDel">從這次訓練移除</button></div>`,
     {mUp(){[w.items[i-1],w.items[i]]=[w.items[i],w.items[i-1]];touch();closeSheet();render()},mDown(){[w.items[i+1],w.items[i]]=[w.items[i],w.items[i+1]];touch();closeSheet();render()},
-     mEdit(){exEditSheet(it.ex,()=>render())},mDel(){w.items.splice(i,1);touch();closeSheet();render()}});},
+     mEdit(){exEditSheet(it.ex,()=>render())},mDel(){const old=w.items.splice(i,1)[0];touch();closeSheet();render();toastUndo(`已移除「${ex?ex.name:'動作'}」`,()=>{if(cur()===w){w.items.splice(i,0,old);touch()}render()})}});},
   finish(){const w=S.draft,dur0=Math.max(1,Math.round((Date.now()-w.start)/60000));
     const ticked=w.items.some(it=>it.sets.some(s=>s.done)),unt=w.items.reduce((a,it)=>a+it.sets.filter(s=>!s.done&&+s.r>0).length,0);let keep=!ticked,dur=dur0,note=w.note||'';
     const calc=()=>cleanItems(keep?w.items:w.items.map(it=>({ex:it.ex,sets:it.sets.filter(s=>s.done)})));
@@ -982,7 +993,7 @@ const A={
         const prs=newPRs(wk);S.workouts.push(wk);sortW();saveMonths([mkey(wk.start)]);S.draft=null;saveDraftNow();R.end=0;R.doneAt=0;cancelBeep();closeSheet();S.tab='hist';render();scrollTo(0,0);
         toast(prs.length?`已儲存！${prs.length} 個動作破紀錄：${prs.join('、')}`:'已儲存這次訓練')}})};
     show()},
-  discard(){confirmBox('放棄這次訓練','這次記下的內容都不會儲存。','放棄',()=>{S.draft=null;saveDraftNow();R.end=0;R.doneAt=0;cancelBeep();render()})},
+  discard(){confirmBox('放棄這次訓練','這次記下的內容都不會儲存。','放棄',()=>{const d=S.draft;S.draft=null;saveDraftNow();R.end=0;R.doneAt=0;cancelBeep();render();toastUndo('已放棄這次訓練',()=>{if(!S.draft&&!S.editing){S.draft=d;saveDraftNow();S.tab='train'}render()})})},
   saveEdit(){const w=S.editing,items=cleanItems(w.items);if(!items.length){toast('至少要有一組填了次數');return}
     const wk={id:w.id,start:w.start,dur:w.dur>0?w.dur:null,note:(w.note||'').trim(),items};
     S.workouts=S.workouts.filter(x=>x.id!==w.id);S.workouts.push(wk);sortW();saveMonths([w.origStart?mkey(w.origStart):mkey(w.start),mkey(w.start)]);
@@ -1025,6 +1036,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   if(b.closest('#sheet')&&SC.act&&SC.act[a]){SC.act[a](d,b);return}if(A[a])A[a](d,b)});
 let sT=null;
 function onField(el){
+  if(el.id==='cvKg'||el.id==='cvLb'){const kg=el.id==='cvKg',v=parseFloat(String(el.value).replace(',','.')),o=$(kg?'#cvLb':'#cvKg');
+    const r=x=>String(Math.round(x*100)/100);const out=isFinite(v)?r(kg?v/0.45359237:v*0.45359237):'';o.value=out;S.cv=kg?{kg:el.value,lb:out}:{kg:out,lb:el.value};return}
   if(el.closest('#sheet')){SC.input&&SC.input(el);return}
   const f=el.dataset.f;if(!f)return;
   if(f==='w'||f==='r'){const w=cur();if(!w)return;const s=w.items[el.dataset.i]?.sets[el.dataset.j];if(!s)return;const v=el.value.replace(',','.').trim();
