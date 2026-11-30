@@ -167,6 +167,10 @@ select.big{display:block;width:100%;min-height:48px;border:1px solid var(--line)
 .tico{flex:none;width:44px;height:44px;border-radius:12px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px}
 .code{font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em}
 .conv{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end}.conv .fld{margin:0}.conv input{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}.conv .eq{font-size:22px;color:var(--mute);padding-bottom:12px}
+.gfold{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.gfold summary{list-style:none;cursor:pointer;padding:12px 14px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.gfold summary::-webkit-details-marker{display:none}.gfold summary::after{content:'›';color:var(--mute);font-size:20px;transition:transform .2s}
+.gfold[open] summary::after{transform:rotate(90deg)}.gfold>.guide,.gfold>p{padding:0 14px}.gfold>p:last-child{padding-bottom:12px}
 .grp{font-size:13px;color:var(--mute);font-weight:600;margin:14px 4px 2px}
 .pick.in{opacity:.55}
 /* 底部 */
@@ -250,7 +254,7 @@ const DEF=[['squat','槓鈴深蹲','腿','槓鈴',5,8],['bench','槓鈴臥推','
 ['dbohp','啞鈴肩推','肩','啞鈴',8,12],['machinepress','機械肩推','肩','機械',8,12],['lateral','側平舉','肩','啞鈴',12,15],['cablelateral','繩索側平舉','肩','機械',12,15],['reversefly','反向飛鳥','肩','啞鈴',12,15],['reversepec','反向蝴蝶機','肩','機械',12,15],['facepull','臉拉','肩','機械',12,15],['uprightrow','直立划船','肩','槓鈴',10,12],
 ['bbcurl','槓鈴彎舉','手臂','槓鈴',8,12],['dbcurl','啞鈴彎舉','手臂','啞鈴',8,12],['hammer','錘式彎舉','手臂','啞鈴',8,12],['cablecurl','繩索彎舉','手臂','機械',10,15],['preacher','牧師椅彎舉','手臂','槓鈴',8,12],['pushdown','滑輪三頭肌下壓','手臂','機械',10,15],['ohext','繩索過頭三頭伸展','手臂','機械',10,15],['skull','仰臥三頭伸展','手臂','槓鈴',8,12],['closegrip','窄握臥推','手臂','槓鈴',6,10],
 ['legraise','懸垂舉腿','核心','自體重',10,15],['cablecrunch','跪姿繩索捲腹','核心','機械',10,15],['crunch','捲腹','核心','自體重',12,20],['abwheel','健腹輪','核心','其他',8,12]].map(([id,name,part,equip,repMin,repMax,kind])=>({id,name,part,equip,repMin,repMax,kind:kind||'w',note:''}));
-const DEFVER=4,APPVER='2026.12.1-1';
+const DEFVER=4,APPVER='2026.12.1-2';
 /* 內建動作改名：只改還是舊預設名稱的（使用者自己改過的名字不動） */
 const RENAMED={chestpress:'機械胸推',pulldown:'滑輪下拉',cablerow:'坐姿划船',machinerow:'機械划船',pushdown:'三頭下壓'};
 /* 舊 id 對應到內建動作（例如匯入時建立的自訂動作後來改為內建） */
@@ -511,7 +515,8 @@ cablecrunch:{m:'腹直肌',s:['跪在高位滑輪前，雙手拿繩索放在頭�
 crunch:{m:'腹直肌',s:['躺下，膝蓋彎曲、腳掌踩地','雙手放在胸前（或輕扶耳朵旁）','吐氣，用腹部把肩膀捲離地面','慢慢躺回'],k:['不要用手拉脖子','下背貼著地面','動作範圍不用大，重點是腹部收縮']},
 abwheel:{m:'腹直肌、核心、背闊肌',s:['跪姿，雙手握住健腹輪放在膝蓋前方','收緊腹部和臀部','慢慢往前推，讓身體拉長','用腹部把輪子拉回起點'],k:['腰不要塌下去，塌腰會傷下背','先從小範圍開始，再慢慢推遠','可以對著牆推，限制最遠距離']},
 };
-function guideHTML(ex){const g=GUIDE[ex.id];let h='';
+function guideHTML(ex,fold){const g=GUIDE[ex.id];let h='';
+  if(g&&fold)return `<details class="gfold"><summary>怎麼做與動作要點</summary>${guideHTML({...ex,note:''})}</details>`+(ex.note?`<div class="guide"><h3>我的筆記</h3><p>${esc(ex.note).replace(/\n/g,'<br>')}</p></div>`:'');
   if(g)h+=`<div class="guide"><p class="small" style="margin-top:10px"><b>主要訓練：</b>${esc(g.m)}</p><h3>怎麼做</h3><ol>${g.s.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><h3>動作要點</h3><ul>${g.k.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
   if(ex.note)h+=`<div class="guide"><h3>我的筆記</h3><p>${esc(ex.note).replace(/\n/g,'<br>')}</p></div>`;
   if(!g&&!ex.note)h+=`<p class="mute small">自訂動作沒有內建說明。可以在「編輯動作資料」寫下自己的動作筆記，之後就會顯示在這裡。</p>`;
@@ -972,8 +977,8 @@ const A={
   restSkip(){R.end=0;R.doneAt=0;cancelBeep();tick()},
   applyHint(d){cur().items[d.i].sets.forEach(s=>{if(!s.warm){s.w=+d.w;s.u=d.u}});touch();render();toast(`已改成 ${nf(+d.w,2)} ${d.u}`)},
   exMenu(d){const i=+d.i,w=cur(),it=w.items[i],ex=exById(it.ex);
-    openSheet(`<div class="row between"><h2>${esc(ex?ex.name:'已刪除的動作')}${ex&&ex.kind==='assist'?'<span class="tag">輔助</span>':''}</h2><button class="icon" data-act="close" aria-label="關閉">×</button></div>${ex?`<div class="meta">${esc(ex.part)} · ${esc(ex.equip)}</div>`+guideHTML(ex):''}
-    <div class="mgrid"><button class="btn" data-act="mUp"${i===0?' disabled':''}>往上移</button><button class="btn" data-act="mDown"${i===w.items.length-1?' disabled':''}>往下移</button><button class="btn wide" data-act="mSwap">換成其他動作（器材有人在用時）</button>${ex?'<button class="btn wide" data-act="mEdit">編輯動作資料（目標次數、類型、筆記）</button>':''}<button class="btn wide danger" data-act="mDel">從這次訓練移除</button></div>`,
+    openSheet(`<div class="row between"><h2>${esc(ex?ex.name:'已刪除的動作')}${ex&&ex.kind==='assist'?'<span class="tag">輔助</span>':''}</h2><button class="icon" data-act="close" aria-label="關閉">×</button></div>${ex?`<div class="meta">${esc(ex.part)} · ${esc(ex.equip)}</div>`+guideHTML(ex,true):''}
+    <div class="mgrid"><button class="btn" data-act="mUp"${i===0?' disabled':''}>往上移</button><button class="btn" data-act="mDown"${i===w.items.length-1?' disabled':''}>往下移</button><button class="btn wide" data-act="mSwap">換成其他動作</button>${ex?'<button class="btn wide" data-act="mEdit">編輯動作資料</button>':''}<button class="btn wide danger" data-act="mDel">從這次訓練移除</button></div>`,
     {mUp(){[w.items[i-1],w.items[i]]=[w.items[i],w.items[i-1]];touch();closeSheet();render()},mDown(){[w.items[i+1],w.items[i]]=[w.items[i],w.items[i+1]];touch();closeSheet();render()},
      mSwap(){swapSheet(i)},mEdit(){exEditSheet(it.ex,()=>render())},mDel(){const old=w.items.splice(i,1)[0];touch();closeSheet();render();toastUndo(`已移除「${ex?ex.name:'動作'}」`,()=>{if(cur()===w){w.items.splice(i,0,old);touch()}render()})}});},
   finish(){const w=S.draft,dur0=Math.max(1,Math.round((Date.now()-w.start)/60000));
