@@ -171,6 +171,7 @@ select.big{display:block;width:100%;min-height:48px;border:1px solid var(--line)
 .gfold summary{list-style:none;cursor:pointer;padding:12px 14px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
 .gfold summary::-webkit-details-marker{display:none}.gfold summary::after{content:'›';color:var(--mute);font-size:20px;transition:transform .2s}
 .gfold[open] summary::after{transform:rotate(90deg)}.gfold>.guide,.gfold>p{padding:0 14px}.gfold>p:last-child{padding-bottom:12px}
+.hyp{background:var(--soft,rgba(127,127,127,.08));border-radius:10px;padding:10px 12px;line-height:1.6}
 .grp{font-size:13px;color:var(--mute);font-weight:600;margin:14px 4px 2px}
 .pick.in{opacity:.55}
 /* 底部 */
@@ -254,7 +255,7 @@ const DEF=[['squat','槓鈴深蹲','腿','槓鈴',5,8],['bench','槓鈴臥推','
 ['dbohp','啞鈴肩推','肩','啞鈴',8,12],['machinepress','機械肩推','肩','機械',8,12],['lateral','側平舉','肩','啞鈴',12,15],['cablelateral','繩索側平舉','肩','機械',12,15],['reversefly','反向飛鳥','肩','啞鈴',12,15],['reversepec','反向蝴蝶機','肩','機械',12,15],['facepull','臉拉','肩','機械',12,15],['uprightrow','直立划船','肩','槓鈴',10,12],
 ['bbcurl','槓鈴彎舉','手臂','槓鈴',8,12],['dbcurl','啞鈴彎舉','手臂','啞鈴',8,12],['hammer','錘式彎舉','手臂','啞鈴',8,12],['cablecurl','繩索彎舉','手臂','機械',10,15],['preacher','牧師椅彎舉','手臂','槓鈴',8,12],['pushdown','滑輪三頭肌下壓','手臂','機械',10,15],['ohext','繩索過頭三頭伸展','手臂','機械',10,15],['skull','仰臥三頭伸展','手臂','槓鈴',8,12],['closegrip','窄握臥推','手臂','槓鈴',6,10],
 ['legraise','懸垂舉腿','核心','自體重',10,15],['cablecrunch','跪姿繩索捲腹','核心','機械',10,15],['crunch','捲腹','核心','自體重',12,20],['abwheel','健腹輪','核心','其他',8,12]].map(([id,name,part,equip,repMin,repMax,kind])=>({id,name,part,equip,repMin,repMax,kind:kind||'w',note:''}));
-const DEFVER=4,APPVER='2026.12.1-6';
+const DEFVER=4,APPVER='2026.12.1-7';
 /* 內建動作改名：只改還是舊預設名稱的（使用者自己改過的名字不動） */
 const RENAMED={chestpress:'機械胸推',pulldown:'滑輪下拉',cablerow:'坐姿划船',machinerow:'機械划船',pushdown:'三頭下壓'};
 /* 舊 id 對應到內建動作（例如匯入時建立的自訂動作後來改為內建） */
@@ -515,9 +516,21 @@ cablecrunch:{m:'腹直肌',s:['跪在高位滑輪前，雙手拿繩索放在頭�
 crunch:{m:'腹直肌',s:['躺下，膝蓋彎曲、腳掌踩地','雙手放在胸前（或輕扶耳朵旁）','吐氣，用腹部把肩膀捲離地面','慢慢躺回'],k:['不要用手拉脖子','下背貼著地面','動作範圍不用大，重點是腹部收縮']},
 abwheel:{m:'腹直肌、核心、背闊肌',s:['跪姿，雙手握住健腹輪放在膝蓋前方','收緊腹部和臀部','慢慢往前推，讓身體拉長','用腹部把輪子拉回起點'],k:['腰不要塌下去，塌腰會傷下背','先從小範圍開始，再慢慢推遠','可以對著牆推，限制最遠距離']},
 };
+/* 肌肥大建議次數（依動作類型）：參考 Schoenfeld 等人 2021 的負荷建議與 IUSCA 肌肥大共識 */
+const HYPG={
+  big:['squat bench ohp bbrow frontsquat rdl hipthrust closegrip','6～10 下，3～4 組，組間休息 2～3 分鐘'],
+  dl:['deadlift','5～8 下，2～4 組，組間休息 2～3 分鐘（疲勞累積大，次數不用太多）'],
+  mid:['dbbench inclinedb chestpress inclinepress machinepress dbohp pulldown closepulldown cablerow machinerow tbarrow dbrow legpress hacksquat goblet bss lunge dip','8～12 下，3～4 組，組間休息 1.5～2 分鐘'],
+  asst:['assistdip assistpull','8～12 下，3～4 組，組間休息 1.5～2 分鐘；調整輔助重量讓自己剛好做到這個次數'],
+  bw:['pullup pushup','做到「還能再做 1～2 下」就停，3～4 組；引體向上能輕鬆超過 12 下、伏地挺身超過 20 下時，可以加負重或改更難的變化'],
+  iso:['fly cablefly pecdeck bbcurl dbcurl hammer cablecurl preacher pushdown ohext skull legext legcurl straightarm uprightrow backext','10～15 下，3～4 組，組間休息 1～1.5 分鐘'],
+  sm:['lateral cablelateral reversefly reversepec facepull abduct adduct','12～20 下，3～4 組，組間休息約 1 分鐘（小肌群用輕一點的重量、多一點次數）'],
+  calf:['calf','10～20 下，3～4 組，組間休息約 1 分鐘；頂端停 1 秒、慢慢放下'],
+  core:['cablecrunch crunch legraise abwheel','10～15 下（健腹輪 8～12 下），3 組，組間休息約 1 分鐘']};
+const HYP={};Object.values(HYPG).forEach(([ids,t])=>ids.split(' ').forEach(id=>HYP[id]=t));
 function guideHTML(ex,fold){const g=GUIDE[ex.id];let h='';
   if(g&&fold)return `<details class="gfold"><summary>怎麼做與動作要點</summary>${guideHTML({...ex,note:''})}</details>`+(ex.note?`<div class="guide"><h3>我的筆記</h3><p>${esc(ex.note).replace(/\n/g,'<br>')}</p></div>`:'');
-  if(g)h+=`<div class="guide"><p class="small" style="margin-top:10px"><b>主要訓練：</b>${esc(g.m)}</p><h3>怎麼做</h3><ol>${g.s.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><h3>動作要點</h3><ul>${g.k.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
+  if(g)h+=`<div class="guide"><p class="small" style="margin-top:10px"><b>主要訓練：</b>${esc(g.m)}</p>${HYP[ex.id]?`<p class="small hyp"><b>肌肥大建議：</b>${esc(HYP[ex.id])}<br><span class="mute">每組選「做完還能再做 1～3 下」的重量；同一個部位每週合計約 10 組以上。</span></p>`:''}<h3>怎麼做</h3><ol>${g.s.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><h3>動作要點</h3><ul>${g.k.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
   if(ex.note)h+=`<div class="guide"><h3>我的筆記</h3><p>${esc(ex.note).replace(/\n/g,'<br>')}</p></div>`;
   if(!g&&!ex.note)h+=`<p class="mute small">自訂動作沒有內建說明。可以到「設定 → 動作庫」寫下自己的動作筆記，之後就會顯示在這裡。</p>`;
   if(g)h+=`<p class="mute small" style="margin-top:10px">說明整理自 ACE、Stronger by Science、StrongLifts 等公開教學資料。有傷病或不確定動作時，請先請教教練或醫療專業人員。</p>`;
