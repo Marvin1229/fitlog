@@ -171,6 +171,8 @@ select.big{display:block;width:100%;min-height:48px;border:1px solid var(--line)
 .gfold summary{list-style:none;cursor:pointer;padding:12px 14px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
 .gfold summary::-webkit-details-marker{display:none}.gfold summary::after{content:'›';color:var(--mute);font-size:20px;transition:transform .2s}
 .gfold[open] summary::after{transform:rotate(90deg)}.gfold>.guide,.gfold>p{padding:0 14px}.gfold>p:last-child{padding-bottom:12px}
+.iosbox{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.swrow{display:flex;gap:12px;align-items:flex-start;cursor:pointer;margin-bottom:10px}.swrow input{flex:none;width:24px;height:24px;margin:2px 0 0;accent-color:var(--acc)}
 .grp{font-size:13px;color:var(--mute);font-weight:600;margin:14px 4px 2px}
 .pick.in{opacity:.55}
 /* 底部 */
@@ -254,7 +256,7 @@ const DEF=[['squat','槓鈴深蹲','腿','槓鈴',5,8],['bench','槓鈴臥推','
 ['dbohp','啞鈴肩推','肩','啞鈴',8,12],['machinepress','機械肩推','肩','機械',8,12],['lateral','側平舉','肩','啞鈴',12,15],['cablelateral','繩索側平舉','肩','機械',12,15],['reversefly','反向飛鳥','肩','啞鈴',12,15],['reversepec','反向蝴蝶機','肩','機械',12,15],['facepull','臉拉','肩','機械',12,15],['uprightrow','直立划船','肩','槓鈴',10,12],
 ['bbcurl','槓鈴彎舉','手臂','槓鈴',8,12],['dbcurl','啞鈴彎舉','手臂','啞鈴',8,12],['hammer','錘式彎舉','手臂','啞鈴',8,12],['cablecurl','繩索彎舉','手臂','機械',10,15],['preacher','牧師椅彎舉','手臂','槓鈴',8,12],['pushdown','滑輪三頭肌下壓','手臂','機械',10,15],['ohext','繩索過頭三頭伸展','手臂','機械',10,15],['skull','仰臥三頭伸展','手臂','槓鈴',8,12],['closegrip','窄握臥推','手臂','槓鈴',6,10],
 ['legraise','懸垂舉腿','核心','自體重',10,15],['cablecrunch','跪姿繩索捲腹','核心','機械',10,15],['crunch','捲腹','核心','自體重',12,20],['abwheel','健腹輪','核心','其他',8,12]].map(([id,name,part,equip,repMin,repMax,kind])=>({id,name,part,equip,repMin,repMax,kind:kind||'w',note:''}));
-const DEFVER=4,APPVER='2026.12.1-4';
+const DEFVER=4,APPVER='2026.12.1-5';
 /* 內建動作改名：只改還是舊預設名稱的（使用者自己改過的名字不動） */
 const RENAMED={chestpress:'機械胸推',pulldown:'滑輪下拉',cablerow:'坐姿划船',machinerow:'機械划船',pushdown:'三頭下壓'};
 /* 舊 id 對應到內建動作（例如匯入時建立的自訂動作後來改為內建） */
@@ -739,6 +741,19 @@ function vMore(){
   <p class="mute small" style="margin:0">輸入任一邊，另一邊會自動換算。1 kg ≈ 2.2046 lb，1 lb ≈ 0.4536 kg</p></section>
   <section class="card"><h3>重量單位</h3><p class="mute small">新的一組預設用這個單位，圖表也會換算成這個單位。每一組都還是可以單獨切換。</p>${seg('setUnit',[['kg','公斤 kg'],['lb','磅 lb']],st.unit)}
   <h3 class="mt">組間休息</h3><p class="mute small">按下一組的「完成」就會開始倒數，時間到會發出提示音（手機靜音時不會響）。</p>${seg('setRest',[[60,'60 秒'],[90,'90 秒'],[120,'2 分'],[180,'3 分']],st.rest)}
+  <div class="iosbox"><label class="swrow"><input type="checkbox" id="iosOn"${IOS.on?' checked':''}><span><b>同時開始 iPhone 計時器</b><br><span class="mute small">鎖定畫面會顯示倒數，時間到會用 iPhone 的鈴聲提醒。需要先建立一個捷徑，只設定這支手機。</span></span></label>
+  <label class="fld"><span>捷徑名稱</span><input id="iosName" value="${esc(IOS.name)}" autocomplete="off" spellcheck="false"></label>
+  <button class="btn small" data-act="iosTest">測試：開始 10 秒計時器</button>
+  <details class="gfold"><summary>第一次使用：建立捷徑（約 2 分鐘）</summary><div class="guide"><ol>
+  <li>打開 iPhone 的「捷徑」App（沒有的話到 App Store 下載，免費）。</li>
+  <li>在「捷徑」分頁按右上角「＋」新增捷徑。</li>
+  <li>點最上方的捷徑名稱，改成「<b class="iosnm">${esc(IOS.name)}</b>」，要和上面的「捷徑名稱」一字不差。</li>
+  <li>按「搜尋動作」，輸入「計時器」，選「<b>開始計時器</b>」。</li>
+  <li>點動作裡的時間數字，在鍵盤上方選「<b>捷徑輸入</b>」；再把後面的單位改成「<b>秒</b>」。</li>
+  <li>按「完成」儲存。</li>
+  <li>回到 FitLog，打開上面的開關，按「測試」。第一次會詢問是否打開「捷徑」，選「打開」或「允許」。</li></ol>
+  <p class="small">使用時，每次開始休息畫面會跳到「捷徑」App，計時器開始後，<b>沿著螢幕最下方的橫條往右滑</b>就能回到 FitLog。</p>
+  <p class="mute small">在 FitLog 裡按「＋30 秒」或「略過」不會改到 iPhone 計時器；要調整請到「時鐘」App 或鎖定畫面上操作。</p></div></details></div>
   <label class="fld"><span>自訂秒數</span><input data-f="rest" inputmode="numeric" pattern="[0-9]*" value="${st.rest}"></label>
   <h3 class="mt">加重幅度</h3><p class="mute small">每組都做到目標次數上限時，下次建議增加的重量。</p><div class="grid2"><label class="fld"><span>公斤</span><input data-f="incKg" inputmode="decimal" value="${st.incKg}"></label><label class="fld"><span>磅</span><input data-f="incLb" inputmode="decimal" value="${st.incLb}"></label></div>
   <h3 class="mt">外觀</h3>${seg('setTheme',[['auto','跟隨系統'],['light','淺色'],['dark','深色']],st.theme)}</section>`;
@@ -816,7 +831,11 @@ function audio(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)(
 function cancelBeep(){R.nodes.forEach(n=>{try{n.stop()}catch(e){}});R.nodes=[]}
 function beep(sec){cancelBeep();if(!AC)return;try{const t0=AC.currentTime+Math.max(0,sec);[0,0.28,0.56].forEach(o=>{const os=AC.createOscillator(),g=AC.createGain();os.frequency.value=o===0.56?1175:880;
   g.gain.setValueAtTime(0.0001,t0+o);g.gain.exponentialRampToValueAtTime(0.35,t0+o+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+o+0.2);os.connect(g);g.connect(AC.destination);os.start(t0+o);os.stop(t0+o+0.22);R.nodes.push(os)})}catch(e){}}
-function startRest(){const sec=Math.max(5,+S.settings.rest||90);R.total=sec;R.end=Date.now()+sec*1000;R.doneAt=0;audio();beep(sec);tick()}
+/* iPhone 計時器：透過「捷徑」啟動內建計時器，鎖定畫面會顯示倒數（設定只存在這支手機） */
+const IOS={get on(){try{return localStorage.getItem('fitlog:iostimer')==='1'}catch(e){return false}},
+  get name(){try{return localStorage.getItem('fitlog:iosname')||'FitLog休息'}catch(e){return 'FitLog休息'}}};
+function iosTimer(sec){location.href='shortcuts://run-shortcut?name='+encodeURIComponent(IOS.name)+'&input=text&text='+Math.round(sec)}
+function startRest(){const sec=Math.max(5,+S.settings.rest||90);R.total=sec;R.end=Date.now()+sec*1000;R.doneAt=0;audio();beep(sec);tick();if(IOS.on)setTimeout(()=>iosTimer(sec),60)}
 function tick(){
   const c=$('#clock');if(c&&S.draft&&!S.editing)c.textContent=clockTxt(Date.now()-S.draft.start);
   const bar=$('#rest');
@@ -1010,7 +1029,7 @@ const A={
   setRest(d){S.settings.rest=+d.v;saveSettings();render()},
   setTheme(d){S.settings.theme=d.v;saveSettings();applyTheme();render()},
   exNew(){exEditSheet(null,null,S.libQ)},exEdit(d){exEditSheet(d.id)},
-  libOpen(){openLib()},invOpen(){invOpen()},toSignup(){S.signup=true;render();scrollTo(0,0)},toLogin(){S.signup=false;render();scrollTo(0,0)},
+  libOpen(){openLib()},iosTest(){iosTimer(10)},invOpen(){invOpen()},toSignup(){S.signup=true;render();scrollTo(0,0)},toLogin(){S.signup=false;render();scrollTo(0,0)},
   async logout2(){try{await FBX.au.signOut(FBX.auth)}catch(e){}if(backend&&backend.uid)mirClear(backend.uid);location.reload()},tplManage(){tplManage()},
   forgot(){const e=($('#lgE')?.value||'').trim();if(!e){toast('請先在上面輸入你的 Email');return}
     FBX.au.sendPasswordResetEmail(FBX.auth,e).then(()=>toast('已寄出重設密碼的信，請到信箱查看')).catch(x=>toast(fbErr(x)))},
@@ -1040,6 +1059,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   if(b.closest('#sheet')&&SC.act&&SC.act[a]){SC.act[a](d,b);return}if(A[a])A[a](d,b)});
 let sT=null;
 function onField(el){
+  if(el.id==='iosOn')return;
+  if(el.id==='iosName'){try{localStorage.setItem('fitlog:iosname',el.value.trim())}catch(e){}document.querySelectorAll('.iosnm').forEach(x=>x.textContent=IOS.name);return}
   if(el.id==='cvKg'||el.id==='cvLb'){const kg=el.id==='cvKg',v=parseFloat(String(el.value).replace(',','.')),o=$(kg?'#cvLb':'#cvKg');
     const r=x=>String(Math.round(x*100)/100);const out=isFinite(v)?r(kg?v/0.45359237:v*0.45359237):'';o.value=out;S.cv=kg?{kg:el.value,lb:out}:{kg:out,lb:el.value};return}
   if(el.closest('#sheet')){SC.input&&SC.input(el);return}
@@ -1074,6 +1095,7 @@ document.addEventListener('submit',async e=>{
   catch(x){msg.textContent=fbErr(x);btn.disabled=false;btn.textContent='登入'}});
 document.addEventListener('change',e=>{const el=e.target;
   if(el.id==='progEx'){S.prog.ex=el.value;render();return}
+  if(el.id==='iosOn'){try{localStorage.setItem('fitlog:iostimer',el.checked?'1':'')}catch(e){}toast(el.checked?'已開啟：休息時會同時開始 iPhone 計時器':'已關閉 iPhone 計時器');return}
   if(el.id==='impFile'){const f=el.files&&el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>importData(String(r.result));r.readAsText(f);return}
   if(el.matches('input[type=date],input[type=time]'))onField(el)});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&dT)saveDraftNow();if(document.visibilityState==='visible'){tick();if(backend&&backend.kind==='fire'&&S.ready&&Date.now()-fireAt>300000)fireConnect()}});
